@@ -162,5 +162,93 @@ class ColaWhatsAppSimulada(unittest.TestCase):
         self.assertEqual(pub["estado"], "error")
 
 
+class EmparejamientoWhatsApp(unittest.TestCase):
+    def test_normalizacion_mexico_y_otros_paises(self):
+        casos = {
+            "+52 667 123 4567": "5216671234567",
+            "526671234567": "5216671234567",
+            "+52 1 667 123 4567": "5216671234567",
+            "5216671234567": "5216671234567",
+            "+1 415 555 0132": "14155550132",
+            "+34 612 345 678": "34612345678",
+            "+54 9 11 1234 5678": "5491112345678",
+        }
+        for entrada, esperado in casos.items():
+            with self.subTest(entrada=entrada):
+                self.assertEqual(
+                    whatsapp.normalizar_telefono_emparejamiento(entrada),
+                    esperado)
+
+    def _puente(self, carpeta, avisos):
+        puente = whatsapp.PuenteWhatsApp(
+            avisar=avisos.append, carpeta_sesion=carpeta)
+        puente.arrancar = lambda: None
+        return puente
+
+    def test_anuncia_ultimos_4_y_pide_codigo_normalizado(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sesion = Path(tmp) / "datos-whatsapp"
+            sesion.mkdir()
+            (sesion / "creds.json").write_text(
+                json.dumps({"registered": False}), encoding="utf-8")
+            avisos, ordenes = [], []
+            puente = self._puente(sesion, avisos)
+
+            def pedir(orden, tiempo_espera=30):
+                ordenes.append((orden, sesion.exists()))
+                return {"ok": True}
+
+            puente.pedir = pedir
+            puente.esperar_evento = (
+                lambda nombres, tiempo_espera=180:
+                {"evento": "conectado"})
+            puente.conectar("+52 667 123 4567", lambda codigo: None)
+            self.assertEqual(
+                avisos,
+                ["Voy a pedir el código para tu número terminado "
+                 "en 4567."])
+            self.assertNotIn("6671234567", " ".join(avisos))
+            self.assertEqual(ordenes[0][0]["telefono"],
+                             "5216671234567")
+            # El intento fallido anterior se limpió antes de pedir.
+            self.assertFalse(ordenes[0][1])
+
+    def test_fallo_limpia_sesion_no_registrada(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sesion = Path(tmp) / "datos-whatsapp"
+            sesion.mkdir()
+            (sesion / "creds.json").write_text(
+                json.dumps({"registered": False}), encoding="utf-8")
+            puente = self._puente(sesion, [])
+            puente.pedir = lambda orden, tiempo_espera=30: {"ok": True}
+            puente.esperar_evento = (
+                lambda nombres, tiempo_espera=180: {
+                    "evento": "error_emparejamiento",
+                    "motivo": "WhatsApp no aceptó el código."})
+            with self.assertRaises(whatsapp.ErrorEmparejamiento):
+                puente.conectar("+526671234567", lambda codigo: None)
+            self.assertFalse(sesion.exists())
+
+    def test_fallo_no_borra_sesion_registrada(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sesion = Path(tmp) / "datos-whatsapp"
+            sesion.mkdir()
+            (sesion / "creds.json").write_text(json.dumps({
+                "registered": True,
+                "me": {"id": "5216671234567@s.whatsapp.net"}}),
+                encoding="utf-8")
+            avisos = []
+            puente = self._puente(sesion, avisos)
+            puente.pedir = lambda orden, tiempo_espera=30: {"ok": True}
+            puente.esperar_evento = (
+                lambda nombres, tiempo_espera=180: {
+                    "evento": "sesion_cerrada",
+                    "motivo": "WhatsApp cerró la sesión."})
+            with self.assertRaises(whatsapp.SesionCerrada):
+                puente.conectar("+526671234567", lambda codigo: None)
+            self.assertTrue((sesion / "creds.json").exists())
+            self.assertEqual(avisos, [])
+
+
 if __name__ == "__main__":
     unittest.main()

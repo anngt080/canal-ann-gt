@@ -6,6 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import asistente
+from club import whatsapp
 from club.cliente import ClienteSimulado
 
 
@@ -89,3 +90,52 @@ class CanalGuardadoYBusqueda(unittest.TestCase):
         self.assertFalse(asistente.identificar_canal(
             ClienteSinRed(), config, guardar=False,
             dormir=lambda s: None))
+
+
+class ReintentoWhatsApp(unittest.TestCase):
+    def test_fallo_anuncia_causas_y_reintenta_sin_cerrar(self):
+        anuncios = []
+
+        class PuenteFalso:
+            def __init__(self, falla):
+                self.falla = falla
+                self.cerrado = False
+
+            def conectar(self, telefono, avisar_codigo):
+                if self.falla:
+                    raise whatsapp.ErrorEmparejamiento(
+                        "WhatsApp no aceptó el código.")
+                return {"evento": "conectado"}
+
+            def fijar_canal(self, canal_jid):
+                self.canal = canal_jid
+
+            def cerrar(self):
+                self.cerrado = True
+
+        primero = PuenteFalso(falla=True)
+        segundo = PuenteFalso(falla=False)
+        estado = {"canal_jid": "120363000000000000@newsletter",
+                  "canal_nombre": "Ann Gt"}
+        original = (asistente.decir, whatsapp.cargar_estado,
+                    whatsapp.guardar_estado,
+                    whatsapp.hay_sesion_registrada)
+        asistente.decir = anuncios.append
+        whatsapp.cargar_estado = lambda: dict(estado)
+        whatsapp.guardar_estado = lambda datos: None
+        whatsapp.hay_sesion_registrada = lambda: False
+        try:
+            puente = asistente.conectar_whatsapp(
+                entrada=entrada_script(
+                    ["SI", "+52 667 123 4567", "1"]),
+                puente=primero,
+                fabrica_puente=lambda: segundo)
+        finally:
+            (asistente.decir, whatsapp.cargar_estado,
+             whatsapp.guardar_estado,
+             whatsapp.hay_sesion_registrada) = original
+        self.assertIs(puente, segundo)
+        texto = "\n".join(anuncios)
+        self.assertIn("dura unos 3 minutos", texto)
+        self.assertIn("límite de dispositivos vinculados", texto)
+        self.assertIn("intentarlo otra vez", texto)
