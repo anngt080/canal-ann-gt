@@ -1,7 +1,7 @@
 GUÍA PARA ANN GT — PROGRAMA DE TU CANAL EN WINDOWS
 ===================================================
 
-CÓMO SE USA (versión 0.8.1)
+CÓMO SE USA (versión 0.8.3)
 1. Descarga el archivo Canal-Ann-Gt.exe. Es un solo archivo.
 2. Ábrelo donde quede, en Descargas o en el Escritorio,
    pulsando Intro sobre él. No hay instalador, no hay que
@@ -10,7 +10,7 @@ CÓMO SE USA (versión 0.8.1)
    primera vez: Tabulador hasta «Más información», Intro,
    Tabulador hasta «Ejecutar de todas formas», Intro.
 4. NVDA te anuncia: Programa del canal Ann Gt, versión
-   0.8.1. Luego te lee el menú principal.
+   0.8.3. Luego te lee el menú principal.
 5. Para elegir una opción, escribe su número y pulsa Intro.
    Por ejemplo, 5 e Intro entra a WhatsApp; 1 e Intro
    conecta tu Telegram; 6 e Intro sale.
@@ -23,7 +23,7 @@ anunció su versión, verificó sus piezas y leyó su menú.
 
 QUÉ VA A PASAR LA PRIMERA VEZ
 1. Se abre una ventana negra de texto. NVDA te va a leer:
-   Abriendo tu programa, versión 0.8.1. Espera un momento.
+   Abriendo tu programa, versión 0.8.3. Espera un momento.
    Luego anuncia en qué carpeta se prepara y verifica pieza
    por pieza. Si algo falla, anuncia el paso exacto, la
    carpeta, el archivo y el código de error de Windows, y
@@ -100,13 +100,15 @@ LAS PUBLICACIONES DE LA SEMANA (NUEVO EN LA VERSIÓN 0.2.0)
    tú las apruebas en el chat. Solo las aprobadas por ti se
    publican. Si un archivo no está aprobado, el programa te
    avisa y no publica nada de él.
-2. Nala te manda un archivo con nombre semana y la fecha,
-   por ejemplo semana-2026-12-21.json. Descárgalo y déjalo
-   en tu carpeta de Descargas, o junto al programa. No tienes
-   que abrirlo ni editar nada.
+2. Tú no descargas nada. Desde la versión 0.8.3, la semana
+   aprobada se guarda en tu repositorio y el programa la baja
+   solo, la revisa y la programa. Si un día no hay conexión,
+   te lo anuncia una vez y sigue con lo que ya tenía guardado,
+   sin cerrarse.
 3. Con el programa abierto atendiendo tu canal, él solo
-   detecta el archivo y te anuncia cuántas publicaciones
-   quedaron programadas y cuándo sale la siguiente.
+   revisa cada rato si hay semana nueva. Cuando llega una, te
+   anuncia: Semana nueva recibida, con cuántas publicaciones
+   nuevas quedaron programadas.
 4. Cada publicación sale sola en tu canal a su fecha y hora,
    hora de Mazatlán, y NVDA te lo anuncia en la ventana.
    También pueden ir encuestas en la semana.

@@ -47,7 +47,7 @@ except Exception:  # noqa: BLE001 - se anuncia en main()
     asegurar_carpeta_datos = carpeta_ejecutable = None
     carpeta_recursos = None
 
-VERSION = "0.8.1"
+VERSION = "0.8.3"
 
 MENSAJE_PRUEBA = (
     "Hola 🌨️🌊 Ya estoy conectando mi canal con mi programa. "
@@ -88,8 +88,7 @@ def anunciar_error(detalle, carpeta=None):
               "error-programa.txt, en la carpeta del programa.")
     except OSError:
         decir("Ni siquiera pude guardar el detalle del problema.")
-    decir("Avísale a Nala y ella lo arregla. "
-          "Pulsa Intro para cerrar esta ventana.")
+    decir("Avísale a Nala y ella lo arregla.")
     return 1
 
 
@@ -193,19 +192,42 @@ def preparar_datos(config, entrada=input):
     return config
 
 
-def identificar_canal(cliente, config, guardar=True):
+def identificar_canal(cliente, config, guardar=True, intentos=3,
+                      dormir=time.sleep):
+    # Canal ya guardado: no buscar de nuevo, directo a atender.
+    if config.canal_id:
+        decir("Tu canal ya está guardado en esta laptop: t.me/"
+              + config.canal_usuario + ".")
+        decir("No lo busco otra vez. Atiendo tu canal directo.")
+        return True
     decir("Ahora busco tu canal: t.me/" + config.canal_usuario)
-    chat = cliente.buscar_chat_publico(config.canal_usuario)
-    if chat.get("@type") == "error" or not chat.get("id"):
-        decir("No encontré tu canal con ese enlace.")
-        decir("Revisa que el enlace sea anngt_oficial y que tu canal "
-              "sea público. Luego abre el programa otra vez.")
+    decir("Puede tardar un poco. Te aviso cada 15 segundos "
+          "mientras sigo buscando.")
+    chat = None
+    for intento in range(1, intentos + 1):
+        try:
+            chat = cliente.buscar_chat_publico(config.canal_usuario)
+            break
+        except Exception as error:  # timeout o red: reintentar
+            decir("Todavía no lo encuentro: " + str(error))
+            if intento < intentos:
+                decir("Lo intento otra vez. Sigo buscando tu "
+                      "canal, espera.")
+                dormir(5)
+    if not chat or chat.get("@type") == "error" or not chat.get("id"):
+        decir("No encontré tu canal con ese enlace después de "
+              + str(intentos) + " intentos.")
+        decir("Revisa tu internet y que el enlace sea "
+              "anngt_oficial. No se cerró el programa: vuelves "
+              "al menú y puedes intentarlo otra vez con la "
+              "opción 1.")
         return False
     config.canal_id = int(chat["id"])
     titulo = chat.get("title", "tu canal")
     decir("Canal encontrado: " + titulo + ".")
     if guardar:
-        decir("Su número interno quedó guardado en tu laptop.")
+        decir("Su número interno quedó guardado en tu laptop. "
+              "La próxima vez no lo busco otra vez.")
     try:
         grupo = cliente.grupo_vinculado(chat)
     except Exception:
@@ -240,34 +262,60 @@ def atender(cliente, config, textos):
     club = ClubFans(cliente, config, textos, avisar=decir)
     cola = ColaPublicaciones(avisar=decir)
     cola.buscar_e_importar()
+    cola.revisar_semana_en_linea()
     decir("Ya estoy atendiendo tu canal.")
     decir("Cuando entre alguien nuevo, le doy la bienvenida "
           "con tu texto aprobado.")
     cola.anunciar_estado()
-    decir("Si dejas el archivo de la semana junto al programa o en "
-          "tu carpeta de Descargas, lo detecto solo y publico cada "
-          "cosa a su hora. Solo publico semanas que tú aprobaste.")
+    decir("Tu semana aprobada me llega sola desde tu repositorio: "
+          "tú no descargas ningún archivo. Reviso cada rato por si "
+          "hay semana nueva y publico cada cosa a su hora. Solo "
+          "publico semanas que tú aprobaste.")
     decir("Deja esta ventana abierta. Para salir, pulsa "
           "Control más C.")
     ultima_revision = [0.0]
 
     def revisar_cola():
         # Cada 30 segundos: buscar semana nueva y publicar lo que toque.
+        # Un fallo aquí NO cierra el programa: se anuncia y se
+        # reintenta en la siguiente revisión.
         if time.time() - ultima_revision[0] < 30:
             return
         ultima_revision[0] = time.time()
-        cola.buscar_e_importar()
-        if config.canal_id:
-            cola.publicar_vencidas(cliente, config.canal_id)
+        try:
+            cola.buscar_e_importar()
+            cola.revisar_semana_en_linea()
+            if config.canal_id:
+                cola.publicar_vencidas(cliente, config.canal_id)
+        except Exception:
+            decir("Tuve un problema revisando tus publicaciones. "
+                  "No se cerró el programa: sigo atendiendo tu "
+                  "canal y lo intento otra vez en un momento.")
+            anunciar_error(traceback.format_exc())
 
     # Al arrancar se publican de una vez las vencidas (laptop apagada).
-    if config.canal_id:
-        cola.publicar_vencidas(cliente, config.canal_id)
-    hilo_whatsapp = atender_whatsapp_en_segundo_plano()
     try:
-        cliente.escuchar(club.procesar_actualizacion, revisar_cola)
-    except KeyboardInterrupt:
-        decir("Programa detenido. Tu canal queda como estaba.")
+        if config.canal_id:
+            cola.publicar_vencidas(cliente, config.canal_id)
+    except Exception:
+        decir("Tuve un problema publicando lo vencido al "
+              "arrancar. Sigo atendiendo tu canal y lo intento "
+              "otra vez en un momento.")
+        anunciar_error(traceback.format_exc())
+    hilo_whatsapp = atender_whatsapp_en_segundo_plano()
+    while True:
+        try:
+            cliente.escuchar(club.procesar_actualizacion,
+                             revisar_cola)
+            break
+        except KeyboardInterrupt:
+            decir("Programa detenido. Tu canal queda como estaba.")
+            break
+        except Exception:
+            decir("Tuve un problema atendiendo tu canal. No se "
+                  "cerró el programa: lo intento otra vez.")
+            anunciar_error(traceback.format_exc())
+            time.sleep(5)
 
 
 def asistente(entrada=input, cliente=None, simulado=False):
@@ -294,7 +342,9 @@ def asistente(entrada=input, cliente=None, simulado=False):
             return 1
         decir("Cuenta conectada. Bienvenida de vuelta, Ann Gt.")
         if not identificar_canal(cliente, config, guardar=not simulado):
-            return 1
+            decir("Vuelves al menú principal. Cuando quieras, "
+                  "elige la opción 1 para intentarlo otra vez.")
+            return menu(entrada)
         ofrecer_prueba(cliente, config, cargar_textos(), entrada)
         if simulado:
             decir("Prueba terminada. Nada se publicó en Telegram real.")
@@ -304,12 +354,12 @@ def asistente(entrada=input, cliente=None, simulado=False):
     except KeyboardInterrupt:
         decir("Programa detenido por ti. Nada más se publicó.")
         return 0
-    except Exception as error:
-        decir("Algo salió mal: " + str(error))
-        decir("No te preocupes: tu canal no se dañó. Cierra esta "
-              "ventana, ábrela de nuevo y, si se repite, avísale "
-              "a Nala qué mensaje salió.")
-        return 1
+    except Exception:
+        decir("Algo salió mal atendiendo tu canal.")
+        anunciar_error(traceback.format_exc())
+        decir("No se cerró el programa. Vuelves al menú "
+              "principal.")
+        return menu(entrada)
     finally:
         try:
             cliente.cerrar()
@@ -416,7 +466,9 @@ def arranque_automatico(entrada=input, cliente=None, simulado=False,
             return 1
         decir("Cuenta conectada. Bienvenida de vuelta, Ann Gt.")
         if not identificar_canal(cliente, config, guardar=not simulado):
-            return 1
+            decir("Vuelves al menú principal. Cuando quieras, "
+                  "elige la opción 1 para intentarlo otra vez.")
+            return menu(entrada)
         # Sin mensaje de prueba: directo a atender el canal.
         atender(cliente, config, cargar_textos())
         if simulado:
@@ -426,11 +478,12 @@ def arranque_automatico(entrada=input, cliente=None, simulado=False,
     except KeyboardInterrupt:
         decir("Programa detenido por ti. Nada más se publicó.")
         return 0
-    except Exception as error:
-        decir("Algo salió mal: " + str(error))
-        decir("Tu canal no se dañó. Si se repite, avísale a Nala "
-              "qué mensaje salió en esta ventana.")
-        return 1
+    except Exception:
+        decir("Algo salió mal en el arranque automático.")
+        anunciar_error(traceback.format_exc())
+        decir("No se cerró el programa. Vuelves al menú "
+              "principal.")
+        return menu(entrada)
     finally:
         try:
             cliente.cerrar()
@@ -750,9 +803,9 @@ def menu(entrada=input):
         anunciar_menu()
         opcion = preguntar("Tu opción: ", entrada)
         if opcion == "1":
-            return asistente(entrada)
-        if opcion == "2":
-            return asistente(entrada, simulado=True)
+            asistente(entrada)
+        elif opcion == "2":
+            asistente(entrada, simulado=True)
         if opcion == "3":
             menu_inicio_automatico(entrada)
         elif opcion == "4":

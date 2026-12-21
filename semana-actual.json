@@ -1,0 +1,239 @@
+{
+  "_nota": "Semana del 21 al 27 dic 2026 aprobada por Ann Gt el 21 dic 2026, más su mensaje de regreso del 21 dic 11:30 pedido por ella ese día. El programa la baja solo de este repo (v0.8.3); ella no descarga archivos. Cinco publicaciones diarias 10:00, 13:00, 16:00, 20:00 y 22:00 America/Mazatlan.",
+  "aprobado": "si",
+  "publicaciones": [
+    {
+      "fecha": "2026-12-21",
+      "hora": "10:00",
+      "texto": "Buenos días 🌨️🌊 Hoy se canta, se ríe y se hace lo que se puede. Lo que no se puede, mañana.",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-21",
+      "hora": "11:30",
+      "texto": "Estoy de vuelta 🌨️🌊 Desaparecí como un año entero, pero ya regresé. Prepárense, que traigo música nueva y muchas cosas que contar.",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-21",
+      "hora": "13:00",
+      "texto": "Pregunta de mediodía 🌨️🌊 ¿Cuál es tu canción favorita de todos los tiempos? La mía cambia cada semana.",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-21",
+      "hora": "16:00",
+      "opciones": [
+        "Un cover",
+        "Una frase de las mías",
+        "Un pedacito de mi diario",
+        "Mi canción nueva"
+      ],
+      "pregunta": "¿Qué quieren escuchar de mí esta semana?",
+      "tipo": "encuesta"
+    },
+    {
+      "fecha": "2026-12-21",
+      "hora": "20:00",
+      "texto": "Este canal se pone bueno desde hoy 🌨️🌊 Música, frases y chisme del bueno, todos los días. #AnnGt #PopLatinoUrbano",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-21",
+      "hora": "22:00",
+      "texto": "Buenas noches 🌨️🌊 A dormir, que mañana hay más chisme.",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-22",
+      "hora": "10:00",
+      "texto": "Martes con cara de lunes, pero aquí se canta igual 🌨️🌊",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-22",
+      "hora": "13:00",
+      "texto": "Pregunta de mediodía 🌨️🌊 ¿Qué canción traen pegada hoy? La mía no me deja en paz.",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-22",
+      "hora": "16:00",
+      "texto": "Pregunta seria: ¿ustedes también cantan en la regadera como si fuera concierto, o nomás yo? 🌨️🌊",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-22",
+      "hora": "20:00",
+      "texto": "Estoy preparando cositas para cerrar el año 🌨️🌊 No les digo qué, porque el que se duerme, se pierde el chisme. #AnnGt",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-22",
+      "hora": "22:00",
+      "texto": "A descansar 🌨️🌊 Que sueñen bonito y sin exes.",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-23",
+      "hora": "10:00",
+      "texto": "Mañana es Nochebuena y yo ya estoy pensando en la comida, no me juzguen 🌨️🌊",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-23",
+      "hora": "13:00",
+      "texto": "¿Ya compraron los regalos o van a correr mañana como yo? 🌨️🌊",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-23",
+      "hora": "16:00",
+      "opciones": [
+        "Tamales",
+        "Pozole",
+        "Pavo",
+        "Lo que caiga"
+      ],
+      "pregunta": "¿Qué van a cenar mañana?",
+      "tipo": "encuesta"
+    },
+    {
+      "fecha": "2026-12-23",
+      "hora": "20:00",
+      "texto": "Que esta Navidad les traiga lo que pidieron 🌨️🌊 Y si no, que les traiga música, que eso nunca sobra. #AnnGt #Navidad",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-23",
+      "hora": "22:00",
+      "texto": "Buenas noches 🌨️🌊 Mañana se come rico, duerman temprano.",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-24",
+      "hora": "10:00",
+      "texto": "Hoy es Nochebuena 🌨️🌊 A portarse bien, o por lo menos a disimular.",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-24",
+      "hora": "13:00",
+      "texto": "¿Quién ya está ayudando en la cocina y quién nomás está probando todo? 🌨️🌊",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-24",
+      "hora": "16:00",
+      "texto": "¿Ya tienen su outfit de hoy o van a improvisar como yo? 🌨️🌊",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-24",
+      "hora": "20:00",
+      "texto": "Feliz Nochebuena 🌨️🌊 Que hoy les sobre comida, familia y música. Y si les falta algo, que sea el ex, ese no hace falta. #AnnGt #Navidad",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-24",
+      "hora": "22:00",
+      "texto": "Que la pasen bonito esta noche 🌨️🌊 Aquí se les quiere.",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-25",
+      "hora": "10:00",
+      "texto": "¡Feliz Navidad! 🌨️🌊 A abrir regalos y a comer sin culpa.",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-25",
+      "hora": "13:00",
+      "texto": "¿A qué hora se despertaron hoy? 🌨️🌊 Yo todavía traigo sueño de Nochebuena.",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-25",
+      "hora": "16:00",
+      "texto": "¿Qué les trajo Santa? 🌨️🌊 Cuenten, que aquí nos enteramos de todo.",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-25",
+      "hora": "20:00",
+      "texto": "Gracias por estar aquí y por escucharme 🌨️🌊 El chisme apenas empieza. #AnnGt #Navidad",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-25",
+      "hora": "22:00",
+      "texto": "Buenas noches navideñas 🌨️🌊 A dormir con la panza llena y el corazón contento.",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-26",
+      "hora": "10:00",
+      "texto": "Ya pasó Navidad y yo sigo comiendo recalentado como campeona 🌨️🌊",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-26",
+      "hora": "13:00",
+      "texto": "Pregunta de sábado 🌨️🌊 ¿Cuál es tu villancico favorito? El mío ya lo conocen.",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-26",
+      "hora": "16:00",
+      "opciones": [
+        "Recalentado",
+        "Ya no puedo más"
+      ],
+      "pregunta": "¿Team recalentado o team ya no puedo más?",
+      "tipo": "encuesta"
+    },
+    {
+      "fecha": "2026-12-26",
+      "hora": "20:00",
+      "texto": "Entre Navidad y Año Nuevo una no sabe ni qué día es 🌨️🌊 Yo nomás sé que se canta. #AnnGt",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-26",
+      "hora": "22:00",
+      "texto": "A descansar 🌨️🌊 Mañana seguimos, que esto no para.",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-27",
+      "hora": "10:00",
+      "texto": "Domingo de flojera merecida 🌨️🌊 Hoy no se hace nada y se hace bien.",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-27",
+      "hora": "13:00",
+      "texto": "¿Qué van a hacer hoy? 🌨️🌊 Yo, cantar bajito y no salir de la cobija.",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-27",
+      "hora": "16:00",
+      "texto": "¿Qué fue lo mejor de su semana? 🌨️🌊 Lo mío: ustedes aquí.",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-27",
+      "hora": "20:00",
+      "texto": "Se acaba el año y mi canción «Simplemente» sigue cocinándose 🌨️🌊 Cuando salga, ustedes se enteran primero, aquí. #AnnGt #Simplemente #Proximamente",
+      "tipo": "mensaje"
+    },
+    {
+      "fecha": "2026-12-27",
+      "hora": "22:00",
+      "texto": "Buenas noches 🌨️🌊 Que descansen, que mañana es otro día.",
+      "tipo": "mensaje"
+    }
+  ],
+  "semana": "2026-12-21 a 2026-12-27"
+}
