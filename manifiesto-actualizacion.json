@@ -1,6 +1,6 @@
 {
-  "version": "0.8.7",
-  "url": "https://github.com/anngt080/canal-ann-gt/releases/download/v0.8.7/Canal-Ann-Gt.exe",
-  "sha256": "b8090cc73315e1fb3df6a2fbcdec6a60cb8c5b1863aeafe7f3810bcd44fed4b4",
-  "notas": "WhatsApp busca tu canal con avisos y límite de tiempo, sin quedarse callado. El archivo viejo se borra solo. Tus datos no se tocan."
+  "version": "0.8.8",
+  "url": "https://github.com/anngt080/canal-ann-gt/releases/download/v0.8.8/Canal-Ann-Gt.exe",
+  "sha256": "a870f6459dcf3cf181f855b9dad10215895681416d5515684e141f0356fabd77",
+  "notas": "WhatsApp anuncia cada paso, sin silencios. Tus datos no se tocan."
 }
