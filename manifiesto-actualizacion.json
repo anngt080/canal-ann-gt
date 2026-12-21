@@ -1,6 +1,6 @@
 {
-  "version": "0.6.1",
-  "url": "https://github.com/anngt080/canal-ann-gt/releases/download/v0.6.1/canal-ann-gt-windows-v0.6.1.zip",
-  "sha256": "9f2824aa6a07f5f0ad3a5db282be3541b5ee2d85d1f7b001d27cab0358e056e3",
-  "notas": "Arreglo urgente: el programa ya anuncia al abrir y nunca queda en blanco; si algo falla, lo dice en español simple y guarda el detalle en error-programa.txt. La ventana solo se cierra con Intro."
+  "version": "0.6.2",
+  "url": "https://github.com/anngt080/canal-ann-gt/releases/download/v0.6.2/canal-ann-gt-windows-v0.6.2.zip",
+  "sha256": "af687128d896cede7fd0b570c4791412edc9db55de7e6e092985bd46777adfcd",
+  "notas": "Arreglo: instalación siempre en la carpeta completa, verificación de piezas al instalar y el programa abre tu instalación completa aunque se abra una copia suelta. Si algo falta, anuncia la carpeta exacta donde buscó."
 }
