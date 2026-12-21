@@ -6,6 +6,7 @@ lo que saldría. Se prueban las salvaguardas obligatorias.
 import json
 import sys
 import tempfile
+import time
 import unittest
 from datetime import datetime
 from pathlib import Path
@@ -194,13 +195,13 @@ class EmparejamientoWhatsApp(unittest.TestCase):
             avisos, ordenes = [], []
             puente = self._puente(sesion, avisos)
 
-            def pedir(orden, tiempo_espera=30):
+            def pedir(orden, tiempo_espera=30, **kw):
                 ordenes.append((orden, sesion.exists()))
                 return {"ok": True}
 
             puente.pedir = pedir
             puente.esperar_evento = (
-                lambda nombres, tiempo_espera=180:
+                lambda nombres, tiempo_espera=180, **kw:
                 {"evento": "conectado"})
             puente.conectar("+52 667 123 4567", lambda codigo: None)
             self.assertEqual(
@@ -220,9 +221,9 @@ class EmparejamientoWhatsApp(unittest.TestCase):
             (sesion / "creds.json").write_text(
                 json.dumps({"registered": False}), encoding="utf-8")
             puente = self._puente(sesion, [])
-            puente.pedir = lambda orden, tiempo_espera=30: {"ok": True}
+            puente.pedir = lambda orden, tiempo_espera=30, **kw: {"ok": True}
             puente.esperar_evento = (
-                lambda nombres, tiempo_espera=180: {
+                lambda nombres, tiempo_espera=180, **kw: {
                     "evento": "error_emparejamiento",
                     "motivo": "WhatsApp no aceptó el código."})
             with self.assertRaises(whatsapp.ErrorEmparejamiento):
@@ -239,15 +240,85 @@ class EmparejamientoWhatsApp(unittest.TestCase):
                 encoding="utf-8")
             avisos = []
             puente = self._puente(sesion, avisos)
-            puente.pedir = lambda orden, tiempo_espera=30: {"ok": True}
+            puente.pedir = lambda orden, tiempo_espera=30, **kw: {"ok": True}
             puente.esperar_evento = (
-                lambda nombres, tiempo_espera=180: {
+                lambda nombres, tiempo_espera=180, **kw: {
                     "evento": "sesion_cerrada",
                     "motivo": "WhatsApp cerró la sesión."})
-            with self.assertRaises(whatsapp.SesionCerrada):
+            with self.assertRaises(
+                    whatsapp.SesionCerrada):
                 puente.conectar("+526671234567", lambda codigo: None)
             self.assertTrue((sesion / "creds.json").exists())
             self.assertEqual(avisos, [])
+
+
+class SinSilencioWhatsApp(unittest.TestCase):
+    """Opción 5: ningún paso callado más de unos segundos."""
+
+    def test_puente_que_no_arranca_anuncia_y_no_cuelga(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            avisos = []
+            puente = whatsapp.PuenteWhatsApp(
+                avisar=avisos.append,
+                carpeta_sesion=Path(tmp) / "datos-whatsapp",
+                comando=["/no/existe/node-que-no-esta"])
+            inicio = time.monotonic()
+            with self.assertRaises(
+                    whatsapp.ErrorEmparejamiento):
+                puente.conectar("+526671234567",
+                                lambda codigo: None,
+                                tiempo_espera=5, aviso_cada=0.05)
+            self.assertLess(time.monotonic() - inicio, 5)
+            self.assertTrue(any("Abriendo la conexión" in a
+                                for a in avisos))
+
+    def test_puente_colgado_anuncia_cada_poco_y_vence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            avisos = []
+            puente = whatsapp.PuenteWhatsApp(
+                avisar=avisos.append,
+                carpeta_sesion=Path(tmp) / "datos-whatsapp",
+                comando=[sys.executable, "-c",
+                         "import time; time.sleep(30)"])
+            try:
+                with self.assertRaises(
+                        whatsapp.ErrorEmparejamiento):
+                    puente.conectar("+526671234567",
+                                    lambda codigo: None,
+                                    tiempo_espera=1, aviso_cada=0.1)
+            finally:
+                puente.cerrar()
+            esperas = [a for a in avisos if "Sigo" in a]
+            self.assertGreaterEqual(len(esperas), 3)
+
+    def test_sesion_guardada_anuncia_mientras_conecta(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sesion = Path(tmp) / "datos-whatsapp"
+            sesion.mkdir()
+            (sesion / "creds.json").write_text(json.dumps({
+                "registered": True,
+                "me": {"id": "5216671234567@s.whatsapp.net"}}),
+                encoding="utf-8")
+            avisos = []
+            puente = whatsapp.PuenteWhatsApp(
+                avisar=avisos.append, carpeta_sesion=sesion)
+            puente.arrancar = lambda: avisos.append(
+                "Abriendo la conexión de WhatsApp en tu laptop.")
+            puente.pedir = lambda orden, tiempo_espera=30, **kw: {
+                "ok": True}
+
+            def esperar(nombres, tiempo_espera=180,
+                        mensaje_espera=None, aviso_cada=5):
+                # Simula WhatsApp tardando: anuncia como el real.
+                for _ in range(3):
+                    avisos.append(mensaje_espera)
+                return {"evento": "conectado"}
+
+            puente.esperar_evento = esperar
+            puente.conectar("+526671234567", lambda codigo: None,
+                            aviso_cada=0.05)
+            self.assertTrue(any("sesión guardada" in a
+                                for a in avisos))
 
 
 if __name__ == "__main__":

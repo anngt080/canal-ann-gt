@@ -48,6 +48,35 @@ class AsistenteSimulado(unittest.TestCase):
         self.assertEqual(config.telefono, "+526671234567")
 
 
+class MenuWhatsAppSinSilencio(unittest.TestCase):
+    def test_primer_anuncio_inmediato_y_salida_al_menu(self):
+        anuncios = []
+        original = asistente.decir
+        asistente.decir = anuncios.append
+        try:
+            codigo = asistente.menu_whatsapp(
+                entrada=entrada_script(["5"]))
+        finally:
+            asistente.decir = original
+        self.assertEqual(codigo, 0)
+        self.assertEqual(anuncios[0], "WhatsApp, tu canal.")
+
+    def test_fallo_en_whatsapp_anuncia_y_vuelve(self):
+        anuncios = []
+        original = (asistente.decir, whatsapp.cargar_estado)
+        asistente.decir = anuncios.append
+        whatsapp.cargar_estado = lambda: (_ for _ in ()).throw(
+            RuntimeError("boom"))
+        try:
+            codigo = asistente.menu_whatsapp(
+                entrada=entrada_script(["5"]))
+        finally:
+            asistente.decir, whatsapp.cargar_estado = original
+        self.assertEqual(codigo, 0)
+        self.assertEqual(anuncios[0], "WhatsApp, tu canal.")
+        self.assertTrue(any("Vuelves al" in a for a in anuncios))
+
+
 if __name__ == "__main__":
     unittest.main()
 
