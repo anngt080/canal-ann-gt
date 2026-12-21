@@ -45,10 +45,17 @@ function responder(id, datos) {
 }
 
 function responderError(id, error, sesionCerrada = false) {
+  // Nunca se le anuncia el error técnico (por ejemplo el de
+  // GraphQL al leer un enlace de canal): se traduce a español
+  // simple antes de salir del puente.
+  let mensaje = String(error?.message || error || 'Error desconocido')
+  if (/graphql|bad request|server error/i.test(mensaje)) {
+    mensaje = 'WhatsApp no pudo leer eso ahorita.'
+  }
   emitir({
     respuesta_a: id,
     ok: false,
-    error: String(error?.message || error || 'Error desconocido'),
+    error: mensaje,
     sesion_cerrada: sesionCerrada
   })
 }
@@ -77,17 +84,101 @@ function recordarChats(chats) {
   }
 }
 
+function nombreDeMeta(meta, jid) {
+  const bruto = meta?.name || meta?.thread_metadata?.name
+  const nombre = typeof bruto === 'string' ? bruto : bruto?.text
+  return nombre || chatsConocidos.get(jid) || 'Canal sin nombre'
+}
+
+function canalDeMeta(meta) {
+  if (!meta?.id) return null
+  const jid = String(meta.id).includes('@')
+    ? String(meta.id) : String(meta.id) + '@newsletter'
+  if (!esCanal(jid)) return null
+  const rol = meta.viewer_metadata?.role || null
+  return {
+    jid,
+    nombre: nombreDeMeta(meta, jid),
+    rol,
+    es_admin: rol === 'OWNER' || rol === 'ADMIN',
+    suscriptores: meta.subscribers
+      ?? meta.thread_metadata?.subscribers_count ?? null
+  }
+}
+
 async function datosCanal(jid) {
   const meta = await sock.newsletterMetadata('jid', jid)
   if (!meta) return null
-  const rol = meta.viewer_metadata?.role || null
-  return {
-    jid: meta.id || jid,
-    nombre: meta.name || chatsConocidos.get(jid) || 'Canal sin nombre',
-    rol,
-    es_admin: rol === 'OWNER' || rol === 'ADMIN',
-    suscriptores: meta.subscribers ?? null
+  return canalDeMeta({ ...meta, id: meta.id || jid })
+}
+
+// Baileys 7.2.4 no trae newsletterSubscribed: se pide la lista de
+// canales suscritos directo a WhatsApp con la consulta WMex que
+// usa WhatsApp Web (query_id 6388546374527196, sin variables,
+// respuesta en xwa2_newsletter_subscribed). La lista de chats
+// sincronizados queda solo como respaldo, porque puede venir
+// vacía aunque su canal exista y ella sea administradora.
+async function canalesSuscritos() {
+  const resultado = await sock.query({
+    tag: 'iq',
+    attrs: {
+      id: sock.generateMessageTag(),
+      type: 'get',
+      to: 's.whatsapp.net',
+      xmlns: 'w:mex'
+    },
+    content: [{
+      tag: 'query',
+      attrs: { query_id: '6388546374527196' },
+      content: Buffer.from(
+        JSON.stringify({ variables: {} }), 'utf-8')
+    }]
+  })
+  const hijo = Array.isArray(resultado?.content)
+    ? resultado.content.find((nodo) => nodo.tag === 'result')
+    : null
+  if (!hijo?.content) {
+    throw new Error('Todavía no pude leer tus canales.')
   }
+  const datos = JSON.parse(
+    Buffer.from(hijo.content).toString('utf-8'))
+  if (datos.errors?.length) {
+    // El error técnico nunca sale del puente.
+    throw new Error('Todavía no pude leer tus canales.')
+  }
+  const lista = datos.data?.xwa2_newsletter_subscribed
+  if (!Array.isArray(lista)) {
+    throw new Error('Todavía no pude leer tus canales.')
+  }
+  const canales = []
+  for (const meta of lista) {
+    let canal = canalDeMeta(meta)
+    if (!canal) continue
+    if (!canal.rol) {
+      // Sin rol en la lista, se verifica el canal por su id.
+      try { canal = await datosCanal(canal.jid) || canal } catch { /* sigue */ }
+    }
+    if (canal.es_admin) canales.push(canal)
+  }
+  return canales
+}
+
+async function canalesDeChatsSincronizados(esperarMs) {
+  const limite = Date.now() + esperarMs
+  while (chatsConocidos.size === 0 && Date.now() < limite) {
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+  }
+  if (chatsConocidos.size > 0) {
+    await new Promise((resolve) => setTimeout(resolve, 2000))
+  }
+  const canales = []
+  for (const jid of chatsConocidos.keys()) {
+    try {
+      const canal = await datosCanal(jid)
+      if (canal && canal.es_admin) canales.push(canal)
+    } catch { /* canal ilegible: se omite, sin insistir */ }
+  }
+  return canales
 }
 
 async function conectar() {
@@ -205,16 +296,25 @@ const ordenes = {
 
   async listar_canales() {
     if (!sock) throw new Error('WhatsApp no está conectado.')
-    // Dar tiempo a que llegue la lista de chats del historial.
-    await new Promise((resolve) => setTimeout(resolve, 4000))
-    const canales = []
-    for (const jid of chatsConocidos.keys()) {
-      try {
-        const canal = await datosCanal(jid)
-        if (canal && canal.es_admin) canales.push(canal)
-      } catch { /* canal ilegible: se omite, sin insistir */ }
+    // Camino principal: pedir a WhatsApp los canales suscritos.
+    // Respaldo: los chats sincronizados, esperando unos segundos.
+    // Si ninguno da canales, se avisa que todavía no se pudieron
+    // leer; jamás se afirma que ella no tiene canales.
+    const porJid = new Map()
+    try {
+      for (const canal of await canalesSuscritos()) {
+        porJid.set(canal.jid, canal)
+      }
+    } catch { /* se prueba el respaldo de chats sincronizados */ }
+    if (porJid.size === 0) {
+      for (const canal of await canalesDeChatsSincronizados(12000)) {
+        porJid.set(canal.jid, canal)
+      }
     }
-    return { canales }
+    if (porJid.size === 0) {
+      throw new Error('Todavía no pude leer tus canales.')
+    }
+    return { canales: [...porJid.values()] }
   },
 
   async canal_por_enlace(datos) {
@@ -223,13 +323,20 @@ const ordenes = {
     const coincidencia = enlace.match(
       /whatsapp\.com\/channel\/([A-Za-z0-9]+)/)
     const clave = coincidencia ? coincidencia[1] : enlace
-    const meta = await sock.newsletterMetadata('invite', clave)
+    let meta
+    try {
+      meta = await sock.newsletterMetadata('invite', clave)
+    } catch {
+      // Con enlaces largos esta lectura falla en Baileys; el
+      // error técnico no sale del puente.
+      throw new Error('WhatsApp no pudo leer ese enlace ahorita.')
+    }
     if (!meta) return { canal: null }
     const rol = meta.viewer_metadata?.role || null
     return {
       canal: {
         jid: meta.id,
-        nombre: meta.name || 'Canal sin nombre',
+        nombre: nombreDeMeta(meta, meta.id),
         rol,
         es_admin: rol === 'OWNER' || rol === 'ADMIN',
         suscriptores: meta.subscribers ?? null
