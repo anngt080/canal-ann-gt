@@ -321,5 +321,30 @@ class SinSilencioWhatsApp(unittest.TestCase):
                                 for a in avisos))
 
 
+class TestPuenteGo(unittest.TestCase):
+    def test_prefiere_ejecutable_go_sobre_node(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            (base / "whatsapp").mkdir()
+            exe = base / "whatsapp" / "puente-whatsapp.exe"
+            exe.write_bytes(b"MZ")
+            self.assertEqual(whatsapp._comando_puente(base),
+                             [str(exe)])
+
+    def test_marca_go_cuenta_como_sesion_registrada(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sesion = Path(tmp) / "datos-whatsapp"
+            sesion.mkdir()
+            (sesion / "sesion.db").write_bytes(b"sqlite")
+            (sesion / "sesion-registrada.json").write_text(
+                '{"registrada": true}', encoding="utf-8")
+            self.assertTrue(
+                whatsapp.hay_sesion_registrada(sesion))
+            # Y una sesión registrada jamás se limpia.
+            self.assertFalse(
+                whatsapp.limpiar_sesion_fallida(sesion))
+            self.assertTrue(sesion.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

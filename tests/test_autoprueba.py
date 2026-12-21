@@ -20,14 +20,8 @@ def _recursos_completos(carpeta):
     (base / "actualizaciones.json").write_text("{}", encoding="utf-8")
     (base / "GUIA-WINDOWS.txt").write_text("guia", encoding="utf-8")
     (base / "tdjson.dll").write_bytes(b"MZ")
-    (base / "whatsapp" / "node").mkdir(parents=True)
-    (base / "whatsapp" / "puente.mjs").write_text("// puente",
-                                                  encoding="utf-8")
-    (base / "whatsapp" / "node" / "node.exe").write_bytes(b"MZ")
-    baileys = (base / "whatsapp" / "node_modules" /
-               "@whiskeysockets" / "baileys")
-    baileys.mkdir(parents=True)
-    (baileys / "package.json").write_text("{}", encoding="utf-8")
+    (base / "whatsapp").mkdir(parents=True)
+    (base / "whatsapp" / "puente-whatsapp.exe").write_bytes(b"MZ")
     return base
 
 
