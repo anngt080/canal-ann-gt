@@ -27,8 +27,8 @@
 
 #include "extractor.h"
 
-#define VERSION_PROGRAMA L"0.8.8"
-#define VERSION_PROGRAMA_TEXTO "0.8.8"
+#define VERSION_PROGRAMA L"0.8.9"
+#define VERSION_PROGRAMA_TEXTO "0.8.9"
 #define LARGO_RUTA 1024
 
 static void decir(const wchar_t *texto) {

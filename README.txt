@@ -283,15 +283,17 @@ Ann Gt decidió informada construirlo aun sabiendo que no es
 oficial y que existe riesgo para su número. Su propio programa
 conectado a su WhatsApp como dispositivo vinculado, con máximo
 cuidado.
-1. Puente Node whatsapp/puente.mjs con Baileys
-   (@whiskeysockets/baileys 7.2.4, verificado en su documentación
-   baileys.wiki/features/newsletters: los canales son newsletters,
-   JID @newsletter, se publica con sendMessage al JID del canal;
-   newsletterMetadata devuelve viewer_metadata.role OWNER/ADMIN/
-   SUBSCRIBER, con lo que se listan solo canales administrados).
-   Emparejamiento accesible con requestPairingCode: código de 8
-   caracteres en texto para NVDA/Jieshuo, sin QR visual. Sesión
-   solo en datos-whatsapp, en su laptop.
+1. Puente Go whatsapp-go/ con whatsmeow (v0.8.9, 21 dic 2026).
+   Baileys se descartó tras fallar todo el día en su laptop:
+   emparejamiento rechazado, lista de canales vacía, cuelgues y
+   silencios. whatsmeow trae PairPhone (código telefónico en
+   texto para NVDA/Jieshuo, sin QR visual) y
+   GetSubscribedNewsletters (lista real de canales; se ofrecen
+   solo owner/admin). Mismo protocolo JSON que el puente Node,
+   que queda solo como respaldo de desarrollo. Sesión solo en
+   datos-whatsapp (sesion.db SQLite puro, sin CGO), en su laptop.
+   NO probado aún en su laptop: falta emparejar su WhatsApp
+   Business, ver su canal en la lista y publicar de verdad.
 2. Solo su canal: el puente rechaza cualquier destino que no sea
    el canal fijado; no existe orden de enviar a personas/grupos.
 3. Cola semanal separada (cola-whatsapp.json,
@@ -302,10 +304,9 @@ cuidado.
    con espera de 6 horas, sesión cerrada (401) o restricción
    (403) detiene todo sin reintentar en bucle. Aviso de riesgo
    en menú y guía.
-5. Empaquetado: Node portable oficial v22.14.0 para Windows
-   (node.exe + LICENSE, huella verificada contra SHASUMS256 de
-   nodejs.org) y node_modules de producción de Baileys dentro
-   del paquete; ella no instala nada. Instalador NSIS y
+5. Empaquetado: GitHub Actions compila el puente Go para
+   Windows (whatsapp/puente-whatsapp.exe) y va dentro del exe;
+   ella no instala nada. Instalador NSIS y
    actualizador conservan datos-whatsapp, whatsapp-estado.json,
    cola/registro de WhatsApp y semana-whatsapp-*.json.
 6. Pruebas: 39 automáticas pasan (31 anteriores + 8 de WhatsApp

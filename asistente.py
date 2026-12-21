@@ -48,7 +48,7 @@ except Exception:  # noqa: BLE001 - se anuncia en main()
     asegurar_carpeta_datos = carpeta_ejecutable = None
     carpeta_recursos = None
 
-VERSION = "0.8.8"
+VERSION = "0.8.9"
 
 MENSAJE_PRUEBA = (
     "Hola 🌨️🌊 Ya estoy conectando mi canal con mi programa. "
@@ -1037,13 +1037,8 @@ def autoprueba(recursos=None):
          [base / "tdjson.dll", base / "libtdjson.so",
           base / "libtdjson.dylib"]),
         ("puente de WhatsApp",
-         [base / "whatsapp" / "puente.mjs"]),
-        ("Node de WhatsApp",
-         [base / "whatsapp" / "node" / "node.exe",
-          base / "whatsapp" / "node" / "node"]),
-        ("biblioteca de WhatsApp",
-         [base / "whatsapp" / "node_modules" /
-          "@whiskeysockets" / "baileys" / "package.json"]),
+         [base / "whatsapp" / "puente-whatsapp.exe",
+          base / "whatsapp" / "puente-whatsapp"]),
     ]
     faltan = []
     for nombre, candidatas in piezas:
