@@ -1,6 +1,6 @@
 {
-  "version": "0.6.2",
-  "url": "https://github.com/anngt080/canal-ann-gt/releases/download/v0.6.2/canal-ann-gt-windows-v0.6.2.zip",
-  "sha256": "af687128d896cede7fd0b570c4791412edc9db55de7e6e092985bd46777adfcd",
-  "notas": "Arreglo: instalación siempre en la carpeta completa, verificación de piezas al instalar y el programa abre tu instalación completa aunque se abra una copia suelta. Si algo falta, anuncia la carpeta exacta donde buscó."
+  "version": "0.7.0",
+  "url": "https://github.com/anngt080/canal-ann-gt/releases/download/v0.7.0/Canal-Ann-Gt-v0.7.0.exe",
+  "sha256": "843f4c1a3cd1014b88c07a8fe866ebeb86a6589db1b554b0f22e25e3e83615dd",
+  "notas": "Rediseño: un solo archivo que se prepara solo al abrirlo, donde sea que esté. Ya no hay instalador ni carpetas que buscar; tus datos y sesiones no se tocan."
 }
