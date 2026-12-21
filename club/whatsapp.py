@@ -506,6 +506,11 @@ class PuenteWhatsApp:
                 if not respuesta.get("ok"):
                     mensaje = str(respuesta.get("error") or
                                   "WhatsApp no respondió.")
+                    # Nunca anunciar el error técnico a Ann Gt.
+                    if ("graphql" in mensaje.lower()
+                            or "bad request" in mensaje.lower()):
+                        mensaje = ("WhatsApp no pudo leer eso "
+                                   "ahorita.")
                     if respuesta.get("sesion_cerrada"):
                         raise SesionCerrada(mensaje)
                     raise RuntimeError(mensaje)
