@@ -34,6 +34,7 @@ import queue
 import random
 import re
 import os
+import shutil
 import subprocess
 import threading
 import time
@@ -75,6 +76,10 @@ AVISO_RIESGO = (
 
 class SesionCerrada(Exception):
     """WhatsApp cerró la sesión o marcó restricción: detenerse."""
+
+
+class ErrorEmparejamiento(Exception):
+    """El código no se aceptó o venció: se puede reintentar guiado."""
 
 
 def _normalizar(valor) -> str:
@@ -137,6 +142,60 @@ def guardar_estado(estado: dict, ruta=None) -> None:
 def hay_sesion(carpeta=None) -> bool:
     carpeta = Path(carpeta or CARPETA_SESION)
     return carpeta.is_dir() and any(carpeta.iterdir())
+
+
+def normalizar_telefono_emparejamiento(telefono) -> str:
+    """Número en el formato que WhatsApp usa para emparejar.
+
+    México es el caso especial: ella escribe +52 seguido de sus
+    10 dígitos, pero el identificador de WhatsApp de un número
+    mexicano lleva 521 seguido de esos 10 dígitos. Si el código
+    se pide para 52+10, WhatsApp (también Business) lo rechaza
+    porque no es el número de su teléfono. Si ya trae 521 no se
+    duplica el 1, y los demás países quedan intactos.
+    """
+    digitos = re.sub(r"\D", "", str(telefono or ""))
+    if len(digitos) == 12 and digitos.startswith("52"):
+        return "521" + digitos[2:]
+    return digitos
+
+
+def hay_sesion_registrada(carpeta=None) -> bool:
+    """True solo si el emparejamiento terminó alguna vez.
+
+    Un intento fallido también deja archivos en datos-whatsapp,
+    pero eso no es una sesión conectada: creds.json queda sin
+    registrar. Distinguirlo permite limpiar el intento fallido
+    sin tocar jamás una sesión que sí conectó.
+    """
+    carpeta = Path(carpeta or CARPETA_SESION)
+    try:
+        credenciales = json.loads(
+            (carpeta / "creds.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(credenciales, dict):
+        return False
+    if credenciales.get("registered") is True:
+        return True
+    yo = credenciales.get("me")
+    return isinstance(yo, dict) and bool(yo.get("id"))
+
+
+def limpiar_sesion_fallida(carpeta=None) -> bool:
+    """Borra un intento de emparejamiento que no conectó.
+
+    Nunca borra una sesión registrada. Devuelve True si limpió.
+    """
+    carpeta = Path(carpeta or CARPETA_SESION)
+    if hay_sesion_registrada(carpeta) or not carpeta.is_dir():
+        return False
+    # Protección mínima: jamás borrar una raíz o la carpeta personal.
+    resuelta = carpeta.resolve()
+    if resuelta.parent == resuelta or resuelta == Path.home().resolve():
+        return False
+    shutil.rmtree(carpeta, ignore_errors=True)
+    return not carpeta.exists()
 
 
 # --- cola semanal de WhatsApp (separada de Telegram) -------------------
@@ -385,9 +444,11 @@ class PuenteWhatsApp:
     enviar mensajes a personas ni grupos.
     """
 
-    def __init__(self, raiz=None, avisar=print, comando=None):
+    def __init__(self, raiz=None, avisar=print, comando=None,
+                 carpeta_sesion=None):
         self.raiz = Path(raiz or RAIZ_RECURSOS)
         self.avisar = avisar
+        self.carpeta_sesion = Path(carpeta_sesion or CARPETA_SESION)
         self.comando = comando or [
             str(_ruta_node(self.raiz)),
             str(self.raiz / "whatsapp" / "puente.mjs"),
@@ -402,8 +463,8 @@ class PuenteWhatsApp:
         if self.proceso and self.proceso.poll() is None:
             return
         entorno = dict(os.environ)
-        entorno["CANAL_DATOS_WHATSAPP"] = str(CARPETA_SESION)
-        CARPETA_SESION.parent.mkdir(parents=True, exist_ok=True)
+        entorno["CANAL_DATOS_WHATSAPP"] = str(self.carpeta_sesion)
+        self.carpeta_sesion.parent.mkdir(parents=True, exist_ok=True)
         self.proceso = subprocess.Popen(
             self.comando, cwd=str(RAIZ), env=entorno,
             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -464,29 +525,67 @@ class PuenteWhatsApp:
             if evento.get("evento") in nombres:
                 return evento
             if evento.get("evento") in ("sesion_cerrada",
-                                        "restriccion"):
+                                        "restriccion",
+                                        "error_emparejamiento"):
                 return evento
         return None
 
-    def conectar(self, telefono: str, avisar_codigo) -> dict:
+    def _fallo_conexion(self, motivo: str):
+        """Cierra el puente y limpia solo un intento no registrado."""
+        registrada = hay_sesion_registrada(self.carpeta_sesion)
+        self.cerrar()
+        if registrada:
+            raise SesionCerrada(motivo)
+        limpiar_sesion_fallida(self.carpeta_sesion)
+        raise ErrorEmparejamiento(motivo)
+
+    def conectar(self, telefono: str, avisar_codigo,
+                 tiempo_espera=180) -> dict:
         """Empareja con código de 8 caracteres o reusa la sesión."""
+        registrada = hay_sesion_registrada(self.carpeta_sesion)
+        numero = normalizar_telefono_emparejamiento(telefono)
+        if not registrada:
+            if len(numero) < 10:
+                raise ErrorEmparejamiento(
+                    "Falta el número de WhatsApp para pedir el código.")
+            # Un intento anterior fallido deja credenciales sin
+            # registrar que estorban al código nuevo: se empieza
+            # limpio. Una sesión registrada nunca pasa por aquí.
+            if self.proceso and self.proceso.poll() is None:
+                self.cerrar()
+            limpiar_sesion_fallida(self.carpeta_sesion)
+            self.avisar(
+                "Voy a pedir el código para tu número terminado en "
+                + numero[-4:] + ".")
         self.arrancar()
-        self.pedir({"orden": "conectar", "telefono": telefono},
-                   tiempo_espera=30)
+        try:
+            self.pedir({"orden": "conectar", "telefono": numero},
+                       tiempo_espera=30)
+        except Exception as error:
+            self._fallo_conexion(
+                "WhatsApp no aceptó empezar el emparejamiento. "
+                + str(error))
+        limite = time.time() + tiempo_espera
         while True:
+            restante = limite - time.time()
+            if restante <= 0:
+                self._fallo_conexion(
+                    "El código de emparejamiento venció o WhatsApp "
+                    "no lo aceptó.")
             evento = self.esperar_evento(
-                {"codigo_emparejamiento", "conectado"})
+                {"codigo_emparejamiento", "conectado"},
+                tiempo_espera=restante)
             if evento is None:
-                raise TimeoutError(
-                    "WhatsApp tardó demasiado. Revisa tu internet "
-                    "e inténtalo otra vez.")
+                self._fallo_conexion(
+                    "El código de emparejamiento venció o WhatsApp "
+                    "no lo aceptó.")
             if evento["evento"] == "codigo_emparejamiento":
                 avisar_codigo(evento.get("codigo", ""))
                 continue
             if evento["evento"] == "conectado":
                 return evento
-            raise SesionCerrada(evento.get(
-                "motivo", "WhatsApp cerró la sesión."))
+            self._fallo_conexion(evento.get(
+                "motivo", "WhatsApp no aceptó el emparejamiento."))
 
     def listar_canales(self) -> list[dict]:
         respuesta = self.pedir({"orden": "listar_canales"},
