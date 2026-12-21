@@ -1,0 +1,299 @@
+GUÍA PARA ANN GT — PROGRAMA DE TU CANAL EN WINDOWS
+===================================================
+
+CÓMO SE USA (versión 0.8.0)
+1. Descarga el archivo Canal-Ann-Gt.exe. Es un solo archivo.
+2. Ábrelo donde quede, en Descargas o en el Escritorio,
+   pulsando Intro sobre él. No hay instalador, no hay que
+   extraer nada y no hay carpetas que mover.
+3. Si Windows muestra la ventana azul de SmartScreen la
+   primera vez: Tabulador hasta «Más información», Intro,
+   Tabulador hasta «Ejecutar de todas formas», Intro.
+4. NVDA te anuncia: Programa del canal Ann Gt, versión
+   0.8.0. Luego te lee el menú principal.
+5. Para elegir una opción, escribe su número y pulsa Intro.
+   Por ejemplo, 5 e Intro entra a WhatsApp; 1 e Intro
+   conecta tu Telegram; 6 e Intro sale.
+6. Tus datos y tus sesiones se guardan solos en tu laptop
+   y no se tocan al actualizar.
+
+Esta versión se construyó y se probó abriendo en Windows
+real (GitHub Actions) antes de entregártela: el programa
+anunció su versión, verificó sus piezas y leyó su menú.
+
+QUÉ VA A PASAR LA PRIMERA VEZ
+1. Se abre una ventana negra de texto. NVDA te va a leer:
+   Abriendo tu programa, versión 0.8.0. Espera un momento.
+   Luego anuncia en qué carpeta se prepara y verifica pieza
+   por pieza. Si algo falla, anuncia el paso exacto, la
+   carpeta, el archivo y el código de error de Windows, y
+   prueba otra carpeta solo. Si escuchas un mensaje distinto
+   sin la versión, es una copia vieja del programa.
+2. No descarga nada: todo lo que necesita ya viene dentro
+   del archivo. La primera vez se prepara solo y te anuncia
+   el avance; luego NVDA te lee el menú.
+3. Luego NVDA te lee un menú con cuatro opciones y te dice si
+   el inicio automático está activado o desactivado. Escribe 1
+   y pulsa Intro para conectar tu cuenta. Si primero quieres
+   practicar sin tocar tu Telegram, escribe 2. La opción 3 es
+   el inicio automático con Windows y la 4 es salir.
+4. El asistente te pide tus datos uno por uno, en este orden:
+   Paso 1 de 4: tu api_id, que es solo un número.
+   Paso 2 de 4: tu api_hash, la clave larga. Pégala con
+   Control más V si la copiaste.
+   Paso 3 de 4: tu número de teléfono con código de país,
+   por ejemplo +52 seguido de tu número de 10 dígitos.
+   Paso 4 de 4: el código que Telegram te manda a tu
+   aplicación. Ábrela, lee el código, vuelve a la ventana
+   negra con Alt más Tabulador y escríbelo.
+5. Si tu cuenta tiene verificación en dos pasos, también te
+   pide esa contraseña. Al escribirla no se escucha ni se ve,
+   es normal. Pulsa Intro al terminar.
+6. Cuando conecte, NVDA te lee: Cuenta conectada. Luego busca
+   tu canal solo y te dice: Canal encontrado.
+7. Te ofrece publicar un mensaje de prueba y te lo lee antes.
+   Solo se publica si escribes SI. Si escribes NO, no se
+   publica nada. Tú decides.
+8. Al final NVDA te lee: Ya estoy atendiendo tu canal.
+   Desde ahí, quien entre a tu canal recibe tu bienvenida.
+
+MIENTRAS EL PROGRAMA TRABAJA
+1. Deja la ventana negra abierta. Si la cierras, el programa
+   se detiene y deja de dar bienvenidas hasta que lo abras
+   otra vez.
+2. Cada bienvenida que mande te la anuncia en la ventana.
+3. Para salir, pulsa Control más C. NVDA te lee que el
+   programa se detuvo. Luego pulsa cualquier tecla para
+   cerrar la ventana.
+
+LA SEGUNDA VEZ Y LAS SIGUIENTES
+1. Abre otra vez Canal-Ann-Gt.exe.
+2. Escribe 1 y pulsa Intro.
+3. El asistente te dice que ya tienes tus datos guardados y
+   te pregunta si quieres usarlos. Escribe SI.
+4. Normalmente ya no te pide código, porque tu sesión queda
+   guardada en tu laptop.
+
+CUIDADOS IMPORTANTES
+1. En la carpeta del programa se crea un archivo llamado
+   config.local.json con tus datos, y una carpeta llamada
+   datos-tdlib con tu sesión iniciada. Los dos equivalen a
+   tu cuenta: no los compartas, no los subas a ningún lado
+   y no se los mandes a nadie, ni a mí por chat.
+2. Tus datos nunca salen de tu laptop. El programa solo
+   habla con Telegram, igual que tu aplicación.
+3. Si cambias de laptop, avísame y lo movemos con cuidado.
+
+SI ALGO SALE MAL
+1. Si NVDA te lee un problema, el asistente te dice en
+   palabras simples qué revisar. Casi siempre es un dato
+   mal copiado o el código vencido.
+2. Cierra la ventana, ábrela otra vez con Canal-Ann-Gt.exe
+   y reintenta. Tu canal no se daña por reintentar.
+3. Si se repite, mándame el mensaje exacto que te leyó NVDA
+   y lo resolvemos juntas. Nunca me mandes tu api_hash,
+   tu código ni tu contraseña.
+
+
+LAS PUBLICACIONES DE LA SEMANA (NUEVO EN LA VERSIÓN 0.2.0)
+1. Nala te prepara las publicaciones de la semana completa y
+   tú las apruebas en el chat. Solo las aprobadas por ti se
+   publican. Si un archivo no está aprobado, el programa te
+   avisa y no publica nada de él.
+2. Nala te manda un archivo con nombre semana y la fecha,
+   por ejemplo semana-2026-12-21.json. Descárgalo y déjalo
+   en tu carpeta de Descargas, o junto al programa. No tienes
+   que abrirlo ni editar nada.
+3. Con el programa abierto atendiendo tu canal, él solo
+   detecta el archivo y te anuncia cuántas publicaciones
+   quedaron programadas y cuándo sale la siguiente.
+4. Cada publicación sale sola en tu canal a su fecha y hora,
+   hora de Mazatlán, y NVDA te lo anuncia en la ventana.
+   También pueden ir encuestas en la semana.
+5. Si tu laptop estaba apagada a la hora de una publicación,
+   no se pierde: al encenderla y abrir el programa, publica
+   las que se vencieron, en orden y con calma entre cada una.
+6. Todo lo que se publica queda apuntado en el archivo
+   registro-publicaciones.txt, junto al programa, para que
+   lo revises con NVDA cuando quieras.
+7. Para que las publicaciones salgan a su hora, deja la
+   laptop encendida y la ventana del programa abierta.
+
+
+INICIO AUTOMÁTICO CON WINDOWS (NUEVO EN LA VERSIÓN 0.3.0)
+Ann Gt lo pidió: que el programa se inicie solo al encender la
+laptop, para no tener que abrirlo a mano cada día.
+1. Abre el programa con Canal-Ann-Gt.exe como siempre.
+2. En el menú principal escribe 3 y pulsa Intro. NVDA te lee
+   si el inicio automático está activado o desactivado.
+3. Escribe 1 y pulsa Intro para activarlo. NVDA te confirma:
+   Inicio automático ACTIVADO. No te pide permisos de
+   administrador ni tienes que tocar nada raro de Windows.
+4. Desde la próxima vez que enciendas tu laptop e inicies
+   sesión en Windows, el programa se abre solo, minimizado,
+   y entra directo a atender tu canal: bienvenidas y las
+   publicaciones de la semana a su hora, sin pedirte datos.
+   Para eso primero tienes que haber conectado tu cuenta una
+   vez con la opción 1 del menú. Si nunca conectaste, el
+   programa te lo anuncia en su ventana y te deja en el menú
+   para que conectes cuando quieras.
+5. La ventana arranca minimizada para no estorbarte. Para
+   verla y escuchar lo que anuncia NVDA, búscala con Alt más
+   Tabulador: se llama Programa del canal Ann Gt. Al abrirla,
+   NVDA te lee los anuncios como siempre.
+6. Para cerrarlo, entra a su ventana y pulsa Control más C.
+   NVDA te lee que el programa se detuvo. Luego pulsa
+   cualquier tecla para cerrar la ventana. Ojo: si lo cierras,
+   deja de atender tu canal hasta que lo abras otra vez o
+   hasta el próximo encendido de la laptop.
+7. Para desactivar el inicio automático: abre el programa,
+   escribe 3 en el menú y luego escribe 2. NVDA te confirma
+   que quedó desactivado. Tu canal y tus datos no se tocan.
+8. Para consultar si está activado sin cambiar nada: opción
+   3 del menú y luego opción 3 otra vez. También te lo dice
+   el menú principal cada vez que abres el programa.
+
+
+LA APLICACIÓN .EXE (NUEVO EN LA VERSIÓN 0.4.0)
+Ann Gt lo pidió: el programa ahora es una aplicación de verdad,
+Canal-Ann-Gt.exe, y ya no depende del archivo .bat.
+1. Para abrirlo, pulsa Intro sobre Canal-Ann-Gt.exe dentro de
+   su carpeta canal-ann-gt-windows. Se abre la misma ventana
+   negra de texto de siempre, con el mismo menú para NVDA.
+2. No tienes que instalar Python ni nada: todo viene dentro
+   del paquete, en la carpeta python-embed. No la borres ni
+   muevas el .exe fuera de su carpeta.
+3. Si ya tenías la versión anterior, extrae esta encima de la
+   misma carpeta: tus datos guardados (config.local.json) y
+   tu sesión (datos-tdlib) se conservan, y no vuelves a meter
+   tu código. Si activaste el inicio automático con la
+   versión anterior, actívalo otra vez desde el menú, opción
+   3 y luego 1, para que apunte al .exe nuevo.
+4. Si Windows te muestra una ventana azul que dice «Windows
+   protegió tu PC», es SmartScreen: pasa porque la aplicación
+   es nueva y no tiene firma de empresa. No es un virus, es
+   el programa que te mandé yo. Para abrirlo: pulsa Tabulador
+   hasta «Más información», pulsa Intro, luego Tabulador
+   hasta «Ejecutar de todas formas» y pulsa Intro. Solo te
+   lo pregunta la primera vez. Si tu antivirus pregunta, dile
+   que permita el programa; si lo bloquea o lo borra,
+   avísame el mensaje exacto que te lea NVDA y lo resolvemos.
+5. El archivo INICIAR-CANAL-ANN-GT.bat sigue en la carpeta
+   solo como respaldo, por si el .exe diera algún problema en
+   tu laptop. En el día a día usa Canal-Ann-Gt.exe.
+
+
+ACTUALIZACIONES Y NOTA HISTÓRICA DEL INSTALADOR (versiones 0.5.0 a 0.6.2)
+Desde la 0.8.0 ya no hay instalador: es un solo archivo que se
+prepara solo al abrirlo (ver PASOS PARA USARLO). Lo de abajo
+queda como historia; las actualizaciones siguen igual: opción
+4 del menú, con tu sí y revisión de huella de seguridad.
+Ann Gt lo pidió: que sea instalable, con acceso directo al
+escritorio, que busque actualizaciones nuevas y que siempre se
+actualice correctamente.
+1. Ahora el programa se instala con un solo archivo:
+   Instalar-Canal-Ann-Gt-v0.5.1.exe. Descárgalo y pulsa Intro
+   sobre él. Si Windows te muestra la ventana azul de
+   SmartScreen, es lo mismo de siempre: Tabulador hasta «Más
+   información», Intro, Tabulador hasta «Ejecutar de todas
+   formas», Intro. Solo la primera vez.
+2. El instalador habla en español y NVDA lo lee como cualquier
+   instalador: pulsa Intro en Siguiente, luego Intro en
+   Instalar, espera a que termine y pulsa Intro en Finalizar.
+   No te pide contraseña de administrador: se instala solo
+   para tu usuario.
+3. Al terminar tienes un acceso directo nuevo en tu Escritorio
+   que se llama «Canal Ann Gt». Con Intro sobre él abres el
+   programa, sin buscar carpetas. También queda en tu menú
+   Inicio, en la carpeta Canal Ann Gt.
+4. Si ya tenías el programa de antes, instalar encima no borra
+   nada tuyo: tus datos guardados, tu sesión de Telegram, tu
+   cola de publicaciones y tu registro se conservan. Ojo: si
+   venías de la carpeta canal-ann-gt-windows de Descargas, la
+   primera instalación crea su propia carpeta; avísale a Nala
+   y movemos tus datos con cuidado para que no metas tu
+   código otra vez.
+5. Para desinstalar: Configuración, Aplicaciones, busca
+   «Canal Ann Gt» y elige Desinstalar. Tus datos y tu sesión
+   quedan guardados en la carpeta por si reinstalas.
+6. Buscar actualizaciones: en el menú principal ahora hay una
+   opción 4, «Buscar actualizaciones nuevas», y la opción 5
+   es salir. El programa también revisa solo al arrancar, sin
+   estorbarte: si hay una versión nueva, te lo anuncia en su
+   ventana y tú decides cuándo actualizar con la opción 4.
+7. Cuando actualices, el programa te lee qué trae la versión
+   nueva y te pregunta si quieres actualizar. Solo si escribes
+   SI descarga, revisa la huella de seguridad de la descarga
+   y, si todo coincide, actualiza y se abre solo ya nuevo.
+   Si la huella no coincide o algo falla, no toca nada o
+   vuelve atrás solo, y te lo anuncia en palabras simples.
+   Tu configuración, tu sesión, tu cola y tu registro nunca
+   se tocan al actualizar.
+8. La búsqueda en línea ya viene configurada: el programa
+   consulta el repositorio público de Ann Gt en GitHub,
+   github.com/anngt080/canal-ann-gt. Tú no tienes que
+   configurar nada.
+
+
+WHATSAPP, TU CANAL (NUEVO EN LA VERSIÓN 0.6.0)
+Ann Gt lo decidió sabiendo el riesgo: este programa también puede
+atender tu canal de WhatsApp, conectado como dispositivo vinculado.
+Ojo, en serio: esta parte NO es oficial. WhatsApp no permite
+publicar en canales con programas, y usar esta conexión trae
+riesgo para tu número. Por eso el programa se cuida solo: solo
+publica en tu canal elegido, nunca a personas ni grupos; máximo
+5 publicaciones al día, entre 9:00 y 22:30; con minutos de pausa
+entre cada una, sin ráfagas; y si WhatsApp cierra la sesión o
+marca una restricción, se detiene y te avisa, sin insistir.
+
+CÓMO CONECTAR TU WHATSAPP, PASO A PASO
+1. Abre el programa y en el menú principal escribe 5 y pulsa
+   Intro: WhatsApp, conectar y atender mi canal.
+2. NVDA te lee el aviso de riesgo y te pregunta si quieres
+   conectar así, con ese cuidado. Escribe SI solo si estás segura.
+3. En el menú de WhatsApp escribe 1 y pulsa Intro.
+4. Escribe tu número de WhatsApp con código de país, por ejemplo
+   +52 seguido de tu número de 10 dígitos, y pulsa Intro.
+5. NVDA te lee un código de emparejamiento de 8 caracteres, y
+   luego te lo lee por partes, letra por letra. No necesitas
+   escanear ningún código QR.
+6. En tu teléfono abre WhatsApp. Ve a Ajustes, luego
+   Dispositivos vinculados, luego Vincular un dispositivo, y
+   elige vincular con número de teléfono. Ahí escribes el código
+   que te leyó NVDA. Tienes unos minutos; el programa espera.
+7. Cuando conecte, NVDA te lee: WhatsApp conectado como
+   dispositivo vinculado.
+8. Luego busca tus canales donde eres administradora y te los lee
+   en lista numerada. Escribe el número de tu canal y pulsa Intro.
+   Si no aparece, puedes pegar el enlace de tu canal, el que
+   empieza con whatsapp.com/channel.
+9. NVDA te confirma: Canal elegido. Solo ahí publicaré en
+   WhatsApp, nunca a personas ni grupos.
+
+LA SEMANA DE WHATSAPP
+1. Nala te prepara la semana de WhatsApp aparte de la de
+   Telegram, porque no compartes lo mismo en ambos. Tú la
+   apruebas en el chat.
+2. El archivo se llama semana-whatsapp y la fecha, por ejemplo
+   semana-whatsapp-2026-12-22.json. Descárgalo a tu carpeta de
+   Descargas, sin abrirlo ni editarlo.
+3. Con el programa atendiendo (opción 2 del menú de WhatsApp, o
+   solo al atender tu canal de Telegram si ya conectaste
+   WhatsApp antes), él detecta el archivo y publica cada texto
+   a su hora, máximo 5 al día y solo entre 9:00 y 22:30.
+4. Todo lo publicado queda en registro-whatsapp.txt, para que
+   lo revises con NVDA.
+
+CUIDADOS DE WHATSAPP
+1. Tu sesión de WhatsApp queda en la carpeta datos-whatsapp y
+   tu canal elegido en whatsapp-estado.json. Equivalen a tu
+   cuenta: no los compartas ni los subas a ningún lado.
+2. Al actualizar el programa, tu sesión y tu cola de WhatsApp
+   se conservan, igual que las de Telegram.
+3. Para desconectar: menú de WhatsApp, opción 4. Borra la sesión
+   de esta laptop; tu WhatsApp del teléfono no se toca. También
+   puedes quitar el dispositivo desde tu teléfono, en
+   Dispositivos vinculados.
+4. Si NVDA te lee que WhatsApp cerró la sesión o marcó una
+   restricción, el programa ya se detuvo solo. No reintentes
+   muchas veces seguidas: avísale a Nala el mensaje exacto.

@@ -1,0 +1,9 @@
+{
+  "_nota": "EJEMPLO de semana de WhatsApp. No se publica: dice aprobado no. La semana buena te la manda Nala aprobada por ti en el chat, con aprobado si. Contenido distinto al de Telegram.",
+  "semana": "semana de ejemplo",
+  "aprobado": "no",
+  "publicaciones": [
+    {"fecha": "2026-12-22", "hora": "10:00", "tipo": "mensaje",
+     "texto": "Frase de ejemplo para WhatsApp 🌨️🌊 #AnnGt"}
+  ]
+}

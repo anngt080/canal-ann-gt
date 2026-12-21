@@ -1,0 +1,3 @@
+# Trae la librería nativa de TDLib (libtdjson) incluida.
+# El programa la usa por su interfaz JSON oficial vía ctypes.
+python-telegram>=2.0
