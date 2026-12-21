@@ -58,16 +58,26 @@ jobs:
           Copy-Item "node-extraido/node-$version-win-x64/LICENSE" whatsapp/node/LICENSE
           Write-Host "node.exe portable listo y verificado."
 
-      - name: Librería de Telegram tdjson.dll (paquete python-telegram)
+      # python-telegram NO soporta Windows: no hay wheel win_amd64 y
+      # el sdist no trae binario (por eso el run #1 imprimió una ruta
+      # construida que no existía). La dll Windows viene del paquete
+      # npm @prebuilt-tdlib/win32-x64, misma fuente y versión que ya
+      # usaban los paquetes v0.3-v0.7, con huella verificada.
+      - name: Librería de Telegram tdjson.dll (npm prebuilt-tdlib)
         shell: pwsh
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install "python-telegram>=2.0"
-          $dll = python -c "import telegram, pathlib; print(pathlib.Path(telegram.__file__).parent / 'lib' / 'tdjson.dll')"
-          Write-Host "tdjson.dll en: $dll"
-          if (-not (Test-Path $dll)) { throw "El paquete python-telegram no trajo tdjson.dll para Windows." }
-          Copy-Item $dll tdjson.dll
-          Write-Host "tdjson.dll lista: $((Get-Item tdjson.dll).Length) bytes."
+          New-Item -ItemType Directory -Force tdlib-npm | Out-Null
+          Push-Location tdlib-npm
+          npm init -y | Out-Null
+          npm install --ignore-scripts --no-audit --no-fund "@prebuilt-tdlib/win32-x64@0.1008066.0"
+          Pop-Location
+          $dll = Get-ChildItem tdlib-npm/node_modules/@prebuilt-tdlib/win32-x64 -Recurse -Filter tdjson.dll | Select-Object -First 1
+          if (-not $dll) { throw "El paquete @prebuilt-tdlib/win32-x64 no trajo tdjson.dll." }
+          Copy-Item $dll.FullName tdjson.dll
+          $huella = (Get-FileHash tdjson.dll -Algorithm SHA256).Hash.ToLower()
+          $esperada = "9d14f2e638aaa3171c146aac14868614b773a5c0de14736607663f437ca86080"
+          if ($huella -ne $esperada) { throw "La huella de tdjson.dll no coincide: $huella" }
+          Write-Host "tdjson.dll lista y verificada: $((Get-Item tdjson.dll).Length) bytes."
 
       - name: Pruebas locales del programa
         shell: pwsh
@@ -98,8 +108,11 @@ jobs:
       - name: PROBAR el exe en este Windows real (version)
         shell: pwsh
         run: |
-          $salida = & dist/Canal-Ann-Gt.exe version 2>&1 | Out-String
+          $env:PYTHONIOENCODING = "utf-8"
+          $PSNativeCommandUseErrorActionPreference = $false
+          & dist/Canal-Ann-Gt.exe version > salida-version.txt 2>&1
           $codigo = $LASTEXITCODE
+          $salida = Get-Content salida-version.txt -Raw -Encoding utf8
           Write-Host "----- salida de: Canal-Ann-Gt.exe version -----"
           Write-Host $salida
           Write-Host "----- código de salida: $codigo -----"
@@ -110,8 +123,11 @@ jobs:
       - name: PROBAR el exe en este Windows real (autoprueba)
         shell: pwsh
         run: |
-          $salida = & dist/Canal-Ann-Gt.exe autoprueba 2>&1 | Out-String
+          $env:PYTHONIOENCODING = "utf-8"
+          $PSNativeCommandUseErrorActionPreference = $false
+          & dist/Canal-Ann-Gt.exe autoprueba > salida-autoprueba.txt 2>&1
           $codigo = $LASTEXITCODE
+          $salida = Get-Content salida-autoprueba.txt -Raw -Encoding utf8
           Write-Host "----- salida de: Canal-Ann-Gt.exe autoprueba -----"
           Write-Host $salida
           Write-Host "----- código de salida: $codigo -----"
