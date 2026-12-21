@@ -47,7 +47,7 @@ except Exception:  # noqa: BLE001 - se anuncia en main()
     asegurar_carpeta_datos = carpeta_ejecutable = None
     carpeta_recursos = None
 
-VERSION = "0.8.3"
+VERSION = "0.8.5"
 
 MENSAJE_PRUEBA = (
     "Hola 🌨️🌊 Ya estoy conectando mi canal con mi programa. "
@@ -499,98 +499,207 @@ def _avisar_codigo_whatsapp(codigo):
     decir("En tu teléfono abre WhatsApp, ve a Ajustes, luego "
           "Dispositivos vinculados, luego Vincular un dispositivo, "
           "y elige vincular con número de teléfono. Ahí escribes "
-          "ese código. Tienes unos minutos; yo espero aquí.")
+          "ese código. El código dura unos 3 minutos; yo espero "
+          "aquí.")
 
 
-def _elegir_canal_whatsapp(puente, estado, entrada=input):
-    decir("Busco tus canales de WhatsApp donde eres administradora. "
-          "Espera un momento.")
-    try:
-        canales = puente.listar_canales()
-    except Exception as error:
-        decir("No pude leer tus canales: " + str(error))
-        canales = []
-    if canales:
-        decir("Estos son tus canales. Escribe el número del tuyo.")
-        for numero, canal in enumerate(canales, 1):
-            decir(f"{numero}. {canal['nombre']}.")
-        opcion = preguntar("Tu opción: ", entrada)
-        if opcion.isdigit() and 1 <= int(opcion) <= len(canales):
-            elegido = canales[int(opcion) - 1]
-            estado["canal_jid"] = elegido["jid"]
-            estado["canal_nombre"] = elegido["nombre"]
-            whatsapp.guardar_estado(estado)
-            decir("Canal elegido: " + elegido["nombre"] + ". "
-                  "Solo ahí publicaré en WhatsApp, nunca a "
-                  "personas ni grupos.")
-            return True
-        decir("Esa opción no existe. No elegí ningún canal.")
-        return False
-    decir("No encontré canales tuyos en la lista automática.")
-    decir("Puedes pegar el enlace de tu canal de WhatsApp, el que "
-          "empieza con whatsapp.com/channel, o pulsar Intro para "
-          "dejarlo para después.")
-    enlace = preguntar("Enlace de tu canal: ", entrada)
-    if not enlace:
-        return False
-    try:
-        canal = puente.canal_por_enlace(enlace)
-    except Exception as error:
-        decir("No pude leer ese enlace: " + str(error))
-        return False
-    if not canal:
-        decir("No encontré un canal con ese enlace.")
-        return False
-    if not canal.get("es_admin"):
-        decir("Ese canal es " + canal["nombre"] + ", pero no "
-              "apareces como administradora, así que no puedo "
-              "publicar ahí. No lo elijo.")
-        return False
+def _guardar_canal_whatsapp(estado, canal):
     estado["canal_jid"] = canal["jid"]
     estado["canal_nombre"] = canal["nombre"]
     whatsapp.guardar_estado(estado)
-    decir("Canal elegido: " + canal["nombre"] + ". Solo ahí "
-          "publicaré en WhatsApp, nunca a personas ni grupos.")
+    decir("Canal elegido: " + canal["nombre"] + ". "
+          "Solo ahí publicaré en WhatsApp, nunca a "
+          "personas ni grupos.")
     return True
 
 
-def conectar_whatsapp(entrada=input, puente=None):
+def _elegir_canal_whatsapp(puente, estado, entrada=input,
+                           dormir=time.sleep, intentos_lista=3):
+    """Elige su canal desde la lista de canales que administra.
+
+    La lista es el camino principal: se espera la sincronización
+    anunciando y se reintenta. El enlace pegado es solo respaldo;
+    si WhatsApp no puede leerlo, se anuncia en español simple
+    (nunca el error técnico) y se vuelve a buscar la lista.
+    """
+    while True:
+        canales = []
+        for intento in range(1, intentos_lista + 1):
+            if intento == 1:
+                decir("Busco tus canales de WhatsApp donde eres "
+                      "administradora. Espera unos segundos "
+                      "mientras WhatsApp los sincroniza.")
+            else:
+                decir("Sigo esperando que WhatsApp sincronice tus "
+                      "canales. Vuelvo a buscar tu lista.")
+            try:
+                canales = puente.listar_canales() or []
+            except Exception:
+                # Nunca se le anuncia el error técnico.
+                decir("Todavía no pude leer tus canales.")
+                canales = []
+            if canales:
+                break
+            if intento < intentos_lista:
+                decir("Espero unos segundos y lo intento otra vez.")
+                dormir(5)
+        if canales:
+            decir("Estos son tus canales donde eres "
+                  "administradora. Escribe el número del tuyo "
+                  "y pulsa Intro.")
+            for numero, canal in enumerate(canales, 1):
+                decir(f"{numero}. {canal['nombre']}.")
+            decir("0. Buscar tu lista otra vez.")
+            while True:
+                opcion = preguntar("Tu opción: ", entrada)
+                if opcion == "0":
+                    break
+                if opcion.isdigit() and 1 <= int(opcion) <= len(canales):
+                    return _guardar_canal_whatsapp(
+                        estado, canales[int(opcion) - 1])
+                decir("Esa opción no existe. Escribe el número "
+                      "de tu canal, o 0 para buscar tu lista "
+                      "otra vez.")
+            continue  # ella pidió buscar la lista otra vez
+        decir("Todavía no pude leer tus canales. Tu canal "
+              "existe; es WhatsApp que todavía no me lo muestra "
+              "a mí.")
+        decir("Escribe 1 para buscar tu lista otra vez, "
+              "2 para pegar el enlace de tu canal como "
+              "respaldo, o 3 para dejarlo para después. "
+              "Luego pulsa Intro.")
+        while True:
+            opcion = preguntar("Tu opción: ", entrada)
+            if opcion in ("1", "2", "3"):
+                break
+            decir("Escribe 1, 2 o 3.")
+        if opcion == "1":
+            continue
+        if opcion == "3":
+            return False
+        decir("Pega el enlace de tu canal de WhatsApp, el que "
+              "empieza con whatsapp.com/channel, y pulsa Intro. "
+              "Si pulsas Intro sin pegar nada, vuelvo a buscar "
+              "tu lista.")
+        enlace = preguntar("Enlace de tu canal: ", entrada)
+        if not enlace:
+            continue
+        try:
+            canal = puente.canal_por_enlace(enlace)
+        except Exception:
+            # El enlace largo a veces no se puede leer; el error
+            # técnico nunca se le anuncia. Se vuelve a la lista.
+            decir("WhatsApp no pudo leer ese enlace ahorita. "
+                  "No es tu culpa y no se dañó nada. Vuelvo a "
+                  "buscar tu lista de canales para que elijas "
+                  "el tuyo por número.")
+            continue
+        if not canal:
+            decir("No encontré un canal con ese enlace. Vuelvo "
+                  "a buscar tu lista de canales.")
+            continue
+        if not canal.get("es_admin"):
+            decir("Ese canal es " + canal["nombre"] + ", pero no "
+                  "apareces como administradora, así que no "
+                  "puedo publicar ahí. No lo elijo. Vuelvo a "
+                  "buscar tu lista de canales.")
+            continue
+        return _guardar_canal_whatsapp(estado, canal)
+
+
+def _pedir_numero_whatsapp(entrada=input, guardado=""):
+    """Número confirmado por ella, sin anunciar el número completo."""
+    digitos = whatsapp.normalizar_telefono_emparejamiento(guardado)
+    if len(digitos) >= 10:
+        while True:
+            decir("Tengo guardado tu número de WhatsApp terminado en "
+                  + digitos[-4:] + ".")
+            decir("Escribe 1 para pedir el código para ese número, "
+                  "o 2 para escribir otro número, y pulsa Intro.")
+            opcion = preguntar("Tu opción: ", entrada)
+            if opcion == "1":
+                return guardado
+            if opcion == "2":
+                break
+            decir("Escribe 1 o 2.")
+    while True:
+        valor = preguntar(
+            "Escribe tu número de WhatsApp Business con código de "
+            "país, por ejemplo +52 seguido de tu número de 10 "
+            "dígitos, y pulsa Intro: ", entrada)
+        limpio = re.sub(r"[\s\-()]", "", valor)
+        if re.fullmatch(r"\+\d{10,15}", limpio):
+            return limpio
+        decir("Ese número no se ve completo. Empieza con el "
+              "signo más, luego 52 si es de México, luego tu "
+              "número de 10 dígitos.")
+
+
+def _anunciar_fallo_emparejamiento(error):
+    decir("No se pudo emparejar tu WhatsApp Business: "
+          + str(error))
+    decir("Las causas más probables son estas: el código dura "
+          "unos 3 minutos y pudo vencer; el número guardado no "
+          "es el de tu WhatsApp Business; o ya tienes el límite "
+          "de dispositivos vinculados y hay que quitar uno que "
+          "ya no uses desde tu teléfono.")
+    decir("El intento que falló ya se limpió, para que el "
+          "siguiente código sea nuevo. Nada se publicó y el "
+          "programa no se cerró.")
+
+
+def conectar_whatsapp(entrada=input, puente=None,
+                      fabrica_puente=None):
     decir(whatsapp.AVISO_RIESGO)
     if not pedir_si_no("¿Quieres conectar tu WhatsApp así, "
                        "con ese cuidado?", entrada):
         decir("Muy bien, no conecto nada de WhatsApp.")
         return None
     estado = whatsapp.cargar_estado()
+    puente_inyectado = puente is not None
     puente = puente or whatsapp.PuenteWhatsApp(avisar=decir)
     telefono = estado.get("telefono") or ""
-    if not whatsapp.hay_sesion():
-        while True:
-            valor = preguntar(
-                "Escribe tu número de WhatsApp con código de país, "
-                "por ejemplo +52 seguido de tu número, y pulsa "
-                "Intro: ", entrada)
-            limpio = re.sub(r"[\s\-()]", "", valor)
-            if re.fullmatch(r"\+\d{10,15}", limpio):
-                telefono = limpio
-                break
-            decir("Ese número no se ve completo. Empieza con el "
-                  "signo más, luego 52 si es de México, luego tu "
-                  "número de 10 dígitos.")
-        estado["telefono"] = telefono
-        whatsapp.guardar_estado(estado)
-    decir("Conectando con WhatsApp. Espera un momento.")
-    try:
-        puente.conectar(telefono, _avisar_codigo_whatsapp)
-    except whatsapp.SesionCerrada as error:
-        decir(str(error))
-        puente.cerrar()
-        return None
-    except Exception as error:
-        decir("No se pudo conectar WhatsApp: " + str(error))
-        decir("Revisa tu internet e inténtalo otra vez. Nada se "
-              "publicó.")
-        puente.cerrar()
-        return None
+    numero_confirmado = False
+    while True:
+        if (not whatsapp.hay_sesion_registrada()
+                and not numero_confirmado):
+            telefono = _pedir_numero_whatsapp(entrada, telefono)
+            numero_confirmado = True
+            estado["telefono"] = telefono
+            whatsapp.guardar_estado(estado)
+        decir("Conectando con WhatsApp. Espera un momento.")
+        try:
+            puente.conectar(telefono, _avisar_codigo_whatsapp)
+            break
+        except Exception as error:
+            puente.cerrar()
+            if "restricci" in str(error).lower():
+                decir(str(error))
+                decir("Por cuidado de tu número no reintento. "
+                      "Vuelves al menú de WhatsApp.")
+                return None
+            _anunciar_fallo_emparejamiento(error)
+            while True:
+                decir("Escribe 1 para intentarlo otra vez con el "
+                      "mismo número, 2 para escribir otro número, "
+                      "o 3 para volver al menú de WhatsApp. Luego "
+                      "pulsa Intro.")
+                opcion = preguntar("Tu opción: ", entrada)
+                if opcion in ("1", "2", "3"):
+                    break
+                decir("Escribe 1, 2 o 3.")
+            if opcion == "3":
+                return None
+            if opcion == "2":
+                telefono = ""
+                numero_confirmado = False
+            # Reintento fresco: proceso nuevo y, si el intento
+            # anterior no registró sesión, carpeta limpia. Una
+            # sesión ya conectada nunca se borra aquí.
+            if fabrica_puente is not None:
+                puente = fabrica_puente()
+            elif not puente_inyectado:
+                puente = whatsapp.PuenteWhatsApp(avisar=decir)
     decir("WhatsApp conectado como dispositivo vinculado.")
     if not estado.get("canal_jid"):
         if not _elegir_canal_whatsapp(puente, estado, entrada):
@@ -648,7 +757,8 @@ def atender_whatsapp_en_segundo_plano():
     """Si ya conectó WhatsApp antes, lo atiende junto a Telegram."""
     import threading
     estado = whatsapp.cargar_estado()
-    if not (whatsapp.hay_sesion() and estado.get("canal_jid")):
+    if not (whatsapp.hay_sesion_registrada()
+            and estado.get("canal_jid")):
         return None
 
     def trabajar():
@@ -684,13 +794,17 @@ def menu_whatsapp(entrada=input):
     decir(whatsapp.AVISO_RIESGO)
     while True:
         estado = whatsapp.cargar_estado()
-        if whatsapp.hay_sesion() and estado.get("canal_jid"):
+        if whatsapp.hay_sesion_registrada() and estado.get("canal_jid"):
             decir("Estado: sesión guardada en esta laptop y canal "
                   "elegido: "
                   + estado.get("canal_nombre", "tu canal") + ".")
-        elif whatsapp.hay_sesion():
+        elif whatsapp.hay_sesion_registrada():
             decir("Estado: sesión guardada, pero todavía no "
                   "eliges tu canal.")
+        elif whatsapp.hay_sesion():
+            decir("Estado: un intento anterior no terminó de "
+                  "emparejar. Al conectar empiezo limpio, con un "
+                  "código nuevo.")
         else:
             decir("Estado: WhatsApp no conectado todavía.")
         decir("Escribe el número de lo que quieres y pulsa Intro.")
