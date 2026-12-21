@@ -38,7 +38,6 @@ import queue
 import random
 import re
 import os
-import shutil
 import subprocess
 import threading
 import time
@@ -165,46 +164,50 @@ def normalizar_telefono_emparejamiento(telefono) -> str:
 
 
 def hay_sesion_registrada(carpeta=None) -> bool:
-    """True solo si el emparejamiento terminó alguna vez.
+    """True solo si el puente Go terminó de emparejar alguna vez.
 
-    Un intento fallido también deja archivos en datos-whatsapp,
-    pero eso no es una sesión conectada. El puente Go deja la
-    marca sesion-registrada.json solo cuando el emparejamiento
-    terminó; creds.json es la marca vieja de Baileys y se sigue
-    aceptando por si quedó una sesión anterior. Distinguirlo
-    permite limpiar el intento fallido sin tocar jamás una
-    sesión que sí conectó.
+    El puente Go deja la marca sesion-registrada.json solo cuando
+    el emparejamiento terminó. creds.json es de la biblioteca
+    anterior (Baileys): esa sesión no sirve para el puente Go,
+    así que NO cuenta como registrada; si contara, el programa
+    creería que ya hay sesión y nunca pediría código nuevo.
+    Los archivos de Baileys no se tocan: quedan intactos como
+    respaldo.
     """
     carpeta = Path(carpeta or CARPETA_SESION)
-    if (carpeta / "sesion-registrada.json").exists():
-        return True
-    try:
-        credenciales = json.loads(
-            (carpeta / "creds.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    if not isinstance(credenciales, dict):
-        return False
-    if credenciales.get("registered") is True:
-        return True
-    yo = credenciales.get("me")
-    return isinstance(yo, dict) and bool(yo.get("id"))
+    return (carpeta / "sesion-registrada.json").exists()
 
 
 def limpiar_sesion_fallida(carpeta=None) -> bool:
-    """Borra un intento de emparejamiento que no conectó.
+    """Borra solo el intento fallido del puente Go, nada más.
 
-    Nunca borra una sesión registrada. Devuelve True si limpió.
+    Nunca borra una sesión Go registrada ni los archivos de
+    Baileys (creds.json y compañía quedan intactos como
+    respaldo): solo quita la base de sesión Go sin registrar
+    para que el código nuevo empiece limpio. Devuelve True si
+    quitó algo.
     """
     carpeta = Path(carpeta or CARPETA_SESION)
     if hay_sesion_registrada(carpeta) or not carpeta.is_dir():
         return False
-    # Protección mínima: jamás borrar una raíz o la carpeta personal.
+    # Protección mínima: jamás tocar una raíz o la carpeta personal.
     resuelta = carpeta.resolve()
     if resuelta.parent == resuelta or resuelta == Path.home().resolve():
         return False
-    shutil.rmtree(carpeta, ignore_errors=True)
-    return not carpeta.exists()
+    limpio = False
+    for nombre in ("sesion.db", "sesion.db-journal",
+                   "sesion.db-wal", "sesion.db-shm"):
+        try:
+            (carpeta / nombre).unlink()
+            limpio = True
+        except OSError:
+            pass
+    try:
+        carpeta.rmdir()  # solo si quedó vacía
+        limpio = True
+    except OSError:
+        pass
+    return limpio
 
 
 # --- cola semanal de WhatsApp (separada de Telegram) -------------------
@@ -598,9 +601,10 @@ class PuenteWhatsApp:
             if len(numero) < 10:
                 raise ErrorEmparejamiento(
                     "Falta el número de WhatsApp para pedir el código.")
-            # Un intento anterior fallido deja credenciales sin
-            # registrar que estorban al código nuevo: se empieza
-            # limpio. Una sesión registrada nunca pasa por aquí.
+            # Un intento Go anterior fallido deja su base sin
+            # registrar, que estorba al código nuevo: se quita
+            # solo eso. Los archivos de Baileys quedan intactos
+            # y una sesión Go registrada nunca pasa por aquí.
             if self.proceso and self.proceso.poll() is None:
                 self.cerrar()
             limpiar_sesion_fallida(self.carpeta_sesion)
