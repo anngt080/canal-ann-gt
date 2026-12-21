@@ -33,6 +33,7 @@ let telefonoPendiente = null
 let codigoPedido = false
 let reconexiones = 0
 let detenido = false
+let sesionRegistrada = false
 const chatsConocidos = new Map() // jid -> nombre
 
 function emitir(datos) {
@@ -54,6 +55,17 @@ function responderError(id, error, sesionCerrada = false) {
 
 function esCanal(jid) {
   return /^\d+@newsletter$/.test(String(jid || ''))
+}
+
+function normalizarTelefonoEmparejamiento(telefono) {
+  // México: +52 + 10 dígitos se empareja como 521 + 10 dígitos.
+  // Sin ese 1, WhatsApp Business rechaza el código. Si ya trae
+  // 521 no se duplica; otros países quedan intactos.
+  const digitos = String(telefono || '').replace(/\D/g, '')
+  if (digitos.length === 12 && digitos.startsWith('52')) {
+    return '521' + digitos.slice(2)
+  }
+  return digitos
 }
 
 function recordarChats(chats) {
@@ -96,7 +108,12 @@ async function conectar() {
     syncFullHistory: false,
     markOnlineOnConnect: false
   })
-  sock.ev.on('creds.update', saveCreds)
+  sesionRegistrada = Boolean(state.creds.registered || state.creds.me?.id)
+  sock.ev.on('creds.update', async () => {
+    sesionRegistrada = Boolean(
+      sock.authState.creds.registered || sock.authState.creds.me?.id)
+    try { await saveCreds() } catch { /* Baileys reintenta al cambiar */ }
+  })
   sock.ev.on('messaging-history.set', ({ chats }) => recordarChats(chats))
   sock.ev.on('chats.upsert', recordarChats)
   sock.ev.on('chats.update', recordarChats)
@@ -111,15 +128,16 @@ async function conectar() {
       } catch (error) {
         codigoPedido = false
         emitir({
-          evento: 'sesion_cerrada',
+          evento: 'error_emparejamiento',
           motivo: 'WhatsApp no aceptó pedir el código de '
-            + 'emparejamiento. Revisa el número e inténtalo otra vez.'
+            + 'emparejamiento para ese número.'
         })
       }
     }
     if (connection === 'open') {
       reconexiones = 0
       telefonoPendiente = null
+      sesionRegistrada = true
       emitir({ evento: 'conectado' })
     }
     if (connection === 'close') {
@@ -144,6 +162,20 @@ async function conectar() {
         })
         return
       }
+      if (!sesionRegistrada && telefonoPendiente
+          && codigo !== DisconnectReason.restartRequired) {
+        // El código venció o WhatsApp no lo aceptó. No se insiste
+        // en bucle: Python limpia el intento y ella reintenta
+        // guiada desde el menú, con un código nuevo.
+        telefonoPendiente = null
+        codigoPedido = false
+        emitir({
+          evento: 'error_emparejamiento',
+          motivo: 'WhatsApp no aceptó el código de '
+            + 'emparejamiento, o el código ya venció.'
+        })
+        return
+      }
       if (codigo === DisconnectReason.restartRequired
           || reconexiones < 3) {
         // 515 tras emparejar es normal: se reconecta una vez.
@@ -165,7 +197,7 @@ async function conectar() {
 
 const ordenes = {
   async conectar(datos) {
-    telefonoPendiente = String(datos.telefono || '').replace(/\D/g, '')
+    telefonoPendiente = normalizarTelefonoEmparejamiento(datos.telefono)
     codigoPedido = false
     await conectar()
     return {}
