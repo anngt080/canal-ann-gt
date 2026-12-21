@@ -105,6 +105,26 @@ def _buscar_biblioteca(config: Config) -> str:
     )
 
 
+def peticiones_silencio_tdlib(directorio_datos: str) -> list[dict]:
+    """Peticiones para que TDLib no llene la consola de registros.
+
+    NVDA lee todo lo que sale en la ventana: los registros internos
+    de TDLib (Client.cpp, FileManager.cpp) tapan los anuncios del
+    programa. Se mandan a un archivo en la carpeta de datos y se
+    baja la verbosidad a 0. Los errores de Telegram siguen llegando
+    como actualizaciones y el programa los anuncia en español.
+    """
+    ruta_registro = str(Path(directorio_datos) / "registro-tdlib.txt")
+    return [
+        {"@type": "setLogStream",
+         "log_stream": {"@type": "logStreamFile",
+                        "path": ruta_registro,
+                        "max_file_size": 1048576,
+                        "redirect_stderr": True}},
+        {"@type": "setLogVerbosityLevel", "new_verbosity_level": 0},
+    ]
+
+
 class ClienteTdlib:
     """TDLib real por su interfaz JSON (td_json_client).
 
@@ -127,6 +147,12 @@ class ClienteTdlib:
         self._lib.td_json_client_execute.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
         self._lib.td_json_client_execute.restype = ctypes.c_char_p
         self._lib.td_json_client_destroy.argtypes = [ctypes.c_void_p]
+        # Silenciar registros ANTES de crear el cliente: si no, la
+        # consola se llena de texto interno que NVDA lee sin parar.
+        for peticion in peticiones_silencio_tdlib(
+                config.directorio_datos):
+            self._lib.td_json_client_execute(
+                None, json.dumps(peticion).encode("utf-8"))
         self._cliente = self._lib.td_json_client_create()
         self._extra = 0
         self.autorizado = False
