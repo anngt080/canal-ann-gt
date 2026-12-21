@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import asistente
 from club import actualizador
@@ -80,6 +81,121 @@ class PruebaActualizadorExe(unittest.TestCase):
         self.assertEqual(
             (self.raiz / "Canal-Ann-Gt.exe").read_bytes(),
             b"MZ-viejo")
+
+
+class PruebaLimpiezaResiduales(unittest.TestCase):
+    def setUp(self):
+        self.temporal = tempfile.TemporaryDirectory()
+        self.raiz = Path(self.temporal.name)
+
+    def tearDown(self):
+        self.temporal.cleanup()
+
+    def test_borra_viejo_y_nuevo_y_conserva_lo_demas(self):
+        (self.raiz / "Canal-Ann-Gt.exe").write_bytes(b"MZ-actual")
+        (self.raiz / "Canal-Ann-Gt.exe.viejo").write_bytes(b"MZ-viejo")
+        (self.raiz / "Canal-Ann-Gt-nuevo.exe").write_bytes(b"MZ-nuevo")
+        (self.raiz / "config.local.json").write_text("{}")
+        borrados = actualizador.limpiar_residuales_actualizacion(
+            self.raiz, dormir=lambda segundos: None)
+        self.assertEqual(sorted(borrados), [
+            "Canal-Ann-Gt-nuevo.exe", "Canal-Ann-Gt.exe.viejo"])
+        self.assertFalse(
+            (self.raiz / "Canal-Ann-Gt.exe.viejo").exists())
+        self.assertFalse(
+            (self.raiz / "Canal-Ann-Gt-nuevo.exe").exists())
+        self.assertEqual(
+            (self.raiz / "Canal-Ann-Gt.exe").read_bytes(),
+            b"MZ-actual")
+        self.assertTrue((self.raiz / "config.local.json").exists())
+
+    def test_sin_residuales_no_pasa_nada(self):
+        borrados = actualizador.limpiar_residuales_actualizacion(
+            self.raiz, dormir=lambda segundos: None)
+        self.assertEqual(sorted(borrados), [
+            "Canal-Ann-Gt-nuevo.exe", "Canal-Ann-Gt.exe.viejo"])
+
+    def test_reintenta_si_windows_lo_tiene_ocupado(self):
+        (self.raiz / "Canal-Ann-Gt.exe.viejo").write_bytes(b"MZ-viejo")
+        borrar_real = Path.unlink
+        intentos = {"n": 0}
+
+        def borrar_ocupado(ruta, missing_ok=False):
+            if ruta.name.endswith(".viejo"):
+                intentos["n"] += 1
+                if intentos["n"] < 3:
+                    raise PermissionError("ocupado")
+            return borrar_real(ruta, missing_ok=missing_ok)
+
+        esperas = []
+        with mock.patch.object(Path, "unlink", borrar_ocupado):
+            borrados = actualizador.limpiar_residuales_actualizacion(
+                self.raiz, intentos=5, espera=0.5,
+                dormir=esperas.append)
+        self.assertIn("Canal-Ann-Gt.exe.viejo", borrados)
+        self.assertFalse(
+            (self.raiz / "Canal-Ann-Gt.exe.viejo").exists())
+        self.assertEqual(esperas, [0.5, 0.5])
+
+    def test_si_nunca_se_puede_no_lanza_error(self):
+        (self.raiz / "Canal-Ann-Gt.exe.viejo").write_bytes(b"MZ-viejo")
+
+        def borrar_siempre_ocupado(ruta, missing_ok=False):
+            raise PermissionError("ocupado")
+
+        with mock.patch.object(Path, "unlink",
+                               borrar_siempre_ocupado):
+            borrados = actualizador.limpiar_residuales_actualizacion(
+                self.raiz, intentos=3, espera=0.5,
+                dormir=lambda segundos: None)
+        self.assertEqual(borrados, [])
+        self.assertTrue(
+            (self.raiz / "Canal-Ann-Gt.exe.viejo").exists())
+
+
+class PruebaManifiestoSinCache(unittest.TestCase):
+    def test_manifiesto_se_pide_sin_cache(self):
+        manifiesto = {
+            "version": "0.8.6",
+            "url": "https://ejemplo.invalid/Canal-Ann-Gt.exe",
+            "sha256": "a" * 64,
+            "notas": "Recién publicada.",
+        }
+        pedidos = []
+
+        class Respuesta:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps(manifiesto).encode()
+
+        def abrir(peticion, timeout=None):
+            pedidos.append(peticion)
+            return Respuesta()
+
+        with mock.patch.object(actualizador.urllib.request,
+                               "urlopen", abrir):
+            leido = actualizador.leer_manifiesto(
+                "https://raw.githubusercontent.com/anngt080/"
+                "canal-ann-gt/main/manifiesto-actualizacion.json")
+        self.assertEqual(leido["version"], "0.8.6")
+        url_pedida = pedidos[0].full_url
+        self.assertIn("manifiesto-actualizacion.json?_=", url_pedida)
+        cabeceras = {clave.lower(): valor for clave, valor
+                     in pedidos[0].headers.items()}
+        self.assertEqual(cabeceras.get("cache-control"), "no-cache")
+        self.assertEqual(cabeceras.get("pragma"), "no-cache")
+
+    def test_url_sin_cache_conserva_la_consulta(self):
+        url = actualizador._url_sin_cache(
+            "https://ejemplo.invalid/manifiesto.json?x=1&_=viejo")
+        self.assertIn("x=1", url)
+        self.assertNotIn("_=viejo", url)
+        self.assertIn("&_=", url)
 
 
 class PruebaVersionConsistente(unittest.TestCase):
