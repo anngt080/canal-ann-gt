@@ -4,9 +4,10 @@ Flujo acordado con Ann Gt el 21 de diciembre de 2026:
 1. Nala prepara el archivo de la semana completa.
 2. Ann Gt lo aprueba en el chat; solo entonces el archivo lleva
    "aprobado": "si". Sin eso, el programa no publica nada de él.
-3. Ella descarga el archivo y lo deja junto al programa (o en su
-   carpeta de Descargas); el programa lo detecta solo, sin que ella
-   edite nada.
+3. Desde la v0.8.3 ella NO descarga nada: la semana aprobada vive
+   en semana-actual.json en su repo de GitHub y el programa la
+   baja solo, la valida y la importa sin duplicar. Como respaldo
+   sigue aceptando un archivo semana*.json en Descargas.
 4. En modo escucha, el programa publica cada mensaje en el canal a
    su fecha y hora (America/Mazatlan). Si la laptop estaba apagada,
    al encender publica las vencidas en orden, con pausa entre cada
@@ -31,6 +32,7 @@ import hashlib
 import json
 import time
 import unicodedata
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -53,6 +55,13 @@ except Exception:  # pragma: no cover - depende del sistema
 
 PAUSA_ENTRE_PUBLICACIONES = 20  # segundos; nada de ráfagas
 MAX_INTENTOS = 3
+
+# Semana aprobada en su propio repo: el programa la baja solo.
+# Ann Gt no descarga archivos cada semana (v0.8.3).
+URL_SEMANA_ACTUAL = (
+    "https://raw.githubusercontent.com/anngt080/canal-ann-gt/"
+    "main/semana-actual.json")
+INTERVALO_REVISION_SEMANA = 15 * 60  # segundos entre revisiones
 
 
 def ahora_mazatlan() -> datetime:
@@ -112,6 +121,8 @@ class ColaPublicaciones:
         self.ruta_registro = Path(ruta_registro or RUTA_REGISTRO)
         self.avisar = avisar
         self.datos = self._cargar()
+        self._ultima_revision_en_linea = 0.0
+        self._aviso_sin_conexion = False
 
     def _cargar(self) -> dict:
         if self.ruta_cola.exists():
@@ -120,53 +131,78 @@ class ColaPublicaciones:
                 if isinstance(datos, dict):
                     datos.setdefault("publicaciones", [])
                     datos.setdefault("archivos_importados", [])
+                    datos.setdefault("semana_en_linea_huella", "")
                     return datos
             except (ValueError, OSError):
                 self.avisar("El archivo de la cola no se pudo leer. "
                             "Empiezo una cola nueva; avísale a Nala.")
-        return {"publicaciones": [], "archivos_importados": []}
+        return {"publicaciones": [], "archivos_importados": [],
+                "semana_en_linea_huella": ""}
 
     def guardar(self) -> None:
         self.ruta_cola.write_text(
             json.dumps(self.datos, ensure_ascii=False, indent=2),
             encoding="utf-8")
 
-    # --- importación del archivo de semana ------------------------------
+    # --- importación de la semana (archivo local o en línea) -------
     def importar_archivo(self, ruta: Path) -> int:
-        """Importa un archivo de semana aprobado. Devuelve cuántas entraron."""
+        """Importa un archivo de semana aprobado (respaldo Descargas)."""
         ruta = Path(ruta)
-        crudo = ruta.read_bytes()
+        entraron, _ = self._importar_crudo(ruta.read_bytes(), ruta.name)
+        return entraron
+
+    def _importar_crudo(self, crudo: bytes, nombre: str,
+                        anunciar_importada: bool = True):
+        """Valida e importa una semana. Devuelve (entraron, es_valida).
+
+        Nunca duplica: una publicación con la misma fecha, hora,
+        tipo y texto/pregunta que otra ya en la cola (pendiente o
+        ya publicada) se reconoce y no entra otra vez.
+        """
         huella = hashlib.sha256(crudo).hexdigest()
         if huella in self.datos["archivos_importados"]:
-            return 0  # ya se importó antes; no duplicar
+            return 0, True  # ya se importó antes; no duplicar
         try:
             semana = json.loads(crudo.decode("utf-8"))
         except (ValueError, UnicodeDecodeError):
-            self.avisar(f"El archivo {ruta.name} no se pudo leer. "
-                        "Pídele a Nala que te lo mande otra vez.")
-            return 0
+            self.avisar(f"El archivo {nombre} no se pudo leer. "
+                        "Pídele a Nala que lo revise.")
+            return 0, False
+        if not isinstance(semana, dict) or not isinstance(
+                semana.get("publicaciones"), list) or not semana["publicaciones"]:
+            self.avisar(f"El archivo {nombre} no trae publicaciones "
+                        "en el formato esperado, así que no publico "
+                        "nada de él. Avísale a Nala.")
+            return 0, False
         if _normalizar(semana.get("aprobado")) != "si":
-            self.avisar(f"El archivo {ruta.name} no está marcado como "
+            self.avisar(f"El archivo {nombre} no está marcado como "
                         "aprobado por ti, así que no publico nada de él. "
-                        "Cuando lo apruebes en el chat, Nala te manda "
-                        "la versión aprobada.")
-            return 0
+                        "Cuando lo apruebes en el chat, Nala lo sube "
+                        "aprobado.")
+            return 0, False
         existentes = {
-            (p.get("fecha"), p.get("hora"), p.get("tipo", "mensaje"),
-             p.get("texto") or p.get("pregunta"))
+            (p.get("fecha"), p.get("hora"),
+             _normalizar(p.get("tipo") or "mensaje"),
+             str(p.get("texto") or p.get("pregunta") or "").strip())
             for p in self.datos["publicaciones"]
         }
         entraron = 0
-        for numero, pub in enumerate(semana.get("publicaciones") or [], 1):
+        for numero, pub in enumerate(semana["publicaciones"], 1):
+            if not isinstance(pub, dict):
+                self.avisar(f"La publicación {numero} de {nombre} "
+                            "no entró porque no tiene el formato "
+                            "esperado.")
+                continue
             problemas = validar_publicacion(pub)
             if problemas:
                 self.avisar(
-                    f"La publicación {numero} de {ruta.name} no entró "
+                    f"La publicación {numero} de {nombre} no entró "
                     "porque " + "; ".join(problemas) + ".")
                 continue
             clave = (pub["fecha"], pub["hora"],
                      _normalizar(pub.get("tipo") or "mensaje"),
-                     pub.get("texto") or pub.get("pregunta"))
+                     str(pub.get("texto") or pub.get("pregunta")
+                         or "").strip())
             if clave in existentes:
                 continue
             nueva = {
@@ -186,9 +222,73 @@ class ColaPublicaciones:
         self.datos["publicaciones"].sort(
             key=lambda p: _momento(p) or ahora_mazatlan())
         self.guardar()
-        if entraron:
-            self.avisar(f"Semana importada de {ruta.name}: "
+        if entraron and anunciar_importada:
+            self.avisar(f"Semana importada de {nombre}: "
                         f"{entraron} publicaciones programadas.")
+        return entraron, True
+
+    @staticmethod
+    def _descargar_semana(url: str) -> bytes:
+        if url.startswith("file://"):  # solo para pruebas
+            return Path(urllib.request.url2pathname(
+                url[len("file://"):])).read_bytes()
+        if not url.startswith("https://"):
+            raise ValueError("La dirección de la semana no es "
+                             "segura (debe empezar con https).")
+        peticion = urllib.request.Request(
+            url, headers={"User-Agent": "CanalAnnGt-Semana",
+                          "Cache-Control": "no-cache"})
+        with urllib.request.urlopen(peticion, timeout=20) as respuesta:
+            return respuesta.read()
+
+    def revisar_semana_en_linea(self, descargar=None,
+                                url: str = URL_SEMANA_ACTUAL,
+                                ahora_ts: float | None = None,
+                                forzar: bool = False) -> int:
+        """Baja la semana aprobada de GitHub si cambió. No cierra nunca.
+
+        Revisa como máximo cada INTERVALO_REVISION_SEMANA segundos.
+        Anuncia «Semana nueva recibida» solo cuando el archivo
+        cambia. Sin conexión avisa una vez y sigue con la cola
+        local. Devuelve cuántas publicaciones nuevas entraron.
+        """
+        ahora_ts = time.time() if ahora_ts is None else ahora_ts
+        if not forzar and ahora_ts - self._ultima_revision_en_linea \
+                < INTERVALO_REVISION_SEMANA:
+            return 0
+        self._ultima_revision_en_linea = ahora_ts
+        descargar = descargar or self._descargar_semana
+        try:
+            crudo = descargar(url)
+        except Exception:
+            if not self._aviso_sin_conexion:
+                self._aviso_sin_conexion = True
+                self.avisar("No pude revisar tu semana en línea "
+                            "(sin conexión o GitHub no respondió). "
+                            "No pasa nada: sigo con tus publicaciones "
+                            "ya guardadas y lo intento otra vez en "
+                            "un rato.")
+            return 0
+        self._aviso_sin_conexion = False
+        huella = hashlib.sha256(crudo).hexdigest()
+        if huella == self.datos.get("semana_en_linea_huella"):
+            return 0  # misma semana de siempre; silencio
+        entraron, es_valida = self._importar_crudo(
+            crudo, "semana-actual.json", anunciar_importada=False)
+        # Se recuerda esta versión (válida o no) para no anunciar
+        # lo mismo en cada revisión; si Nala la corrige, la huella
+        # cambia y se vuelve a revisar.
+        self.datos["semana_en_linea_huella"] = huella
+        self.guardar()
+        if es_valida:
+            if entraron:
+                self.avisar("Semana nueva recibida: "
+                            f"{entraron} publicaciones nuevas "
+                            "programadas. Tú no tuviste que "
+                            "descargar nada.")
+            else:
+                self.avisar("Semana nueva recibida. No traía "
+                            "publicaciones nuevas para ti.")
         return entraron
 
     def buscar_e_importar(self, carpetas: list[Path] | None = None) -> int:

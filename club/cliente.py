@@ -169,19 +169,33 @@ class ClienteTdlib:
             return None
         return json.loads(crudo.decode("utf-8"))
 
-    def llamar(self, metodo: str, **parametros) -> dict:
-        """Llama un método de TDLib y espera su respuesta."""
+    def llamar(self, metodo: str, espera_total: float = 120,
+               aviso_cada: float = 15, mensaje_espera: str | None = None,
+               **parametros) -> dict:
+        """Llama un método de TDLib y espera su respuesta.
+
+        La espera es larga y anunciada: cada aviso_cada segundos se
+        dice mensaje_espera para que Ann Gt sepa que el programa
+        sigue trabajando y no se quedó colgado en silencio.
+        """
         self._extra += 1
         marca = f"club-{self._extra}"
         self._enviar({"@type": metodo, "@extra": marca, **parametros})
-        limite = time.time() + 30
+        inicio = time.time()
+        limite = inicio + espera_total
+        proximo_aviso = inicio + aviso_cada
         while time.time() < limite:
             respuesta = self._recibir(1.0)
             if respuesta and respuesta.get("@extra") == marca:
                 return respuesta
             if respuesta:
                 self._procesar_actualizacion(respuesta, None)
-        raise TimeoutError(f"TDLib no respondió a {metodo} en 30 segundos.")
+            if mensaje_espera and time.time() >= proximo_aviso:
+                self.avisar(mensaje_espera)
+                proximo_aviso = time.time() + aviso_cada
+        raise TimeoutError(
+            f"Telegram no respondió a {metodo} en "
+            f"{int(espera_total)} segundos.")
 
     # --- autorización ----------------------------------------------------
     def _parametros_tdlib(self) -> dict:
@@ -292,9 +306,19 @@ class ClienteTdlib:
                 self._procesar_actualizacion(actualizacion, None)
         return self.autorizado
 
-    def buscar_chat_publico(self, usuario: str) -> dict:
-        """Busca un canal o grupo público por su enlace, sin arroba."""
-        return self.llamar("searchPublicChat", username=usuario)
+    def buscar_chat_publico(self, usuario: str,
+                            espera_total: float = 120) -> dict:
+        """Busca un canal o grupo público por su enlace, sin arroba.
+
+        Espera larga anunciada cada 15 segundos: buscar el canal
+        puede tardar y Ann Gt debe escuchar que sigue buscando.
+        """
+        return self.llamar(
+            "searchPublicChat", espera_total=espera_total,
+            aviso_cada=15,
+            mensaje_espera=("Sigo buscando tu canal, espera. "
+                            "Telegram está tardando, pero sigo aquí."),
+            username=usuario)
 
     def grupo_vinculado(self, chat: dict) -> int | None:
         """Id del grupo de comentarios pegado al canal, si existe."""
