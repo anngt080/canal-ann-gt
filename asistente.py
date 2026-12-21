@@ -48,7 +48,7 @@ except Exception:  # noqa: BLE001 - se anuncia en main()
     asegurar_carpeta_datos = carpeta_ejecutable = None
     carpeta_recursos = None
 
-VERSION = "0.8.7"
+VERSION = "0.8.8"
 
 MENSAJE_PRUEBA = (
     "Hola 🌨️🌊 Ya estoy conectando mi canal con mi programa. "
@@ -515,7 +515,7 @@ def _guardar_canal_whatsapp(estado, canal):
 
 
 def _consultar_puente_con_avisos(consulta, tiempo_limite=20,
-                                 aviso_cada=10,
+                                 aviso_cada=5,
                                  mensaje_espera=None):
     """Consulta al puente sin silencio largo ni cuelgue.
 
@@ -556,7 +556,7 @@ def _consultar_puente_con_avisos(consulta, tiempo_limite=20,
 
 def _elegir_canal_whatsapp(puente, estado, entrada=input,
                            dormir=time.sleep, intentos_lista=3,
-                           tiempo_limite_lista=20, aviso_cada=10):
+                           tiempo_limite_lista=20, aviso_cada=5):
     """Elige su canal desde la lista de canales que administra.
 
     La lista es el camino principal: se espera la sincronización
@@ -709,11 +709,14 @@ def _anunciar_fallo_emparejamiento(error):
 
 def conectar_whatsapp(entrada=input, puente=None,
                       fabrica_puente=None):
+    decir("WhatsApp, conectar tu canal.")
     decir(whatsapp.AVISO_RIESGO)
     if not pedir_si_no("¿Quieres conectar tu WhatsApp así, "
                        "con ese cuidado?", entrada):
         decir("Muy bien, no conecto nada de WhatsApp.")
         return None
+    decir("Perfecto. Reviso si ya tienes una sesión guardada "
+          "en esta laptop.")
     estado = whatsapp.cargar_estado()
     puente_inyectado = puente is not None
     puente = puente or whatsapp.PuenteWhatsApp(avisar=decir)
@@ -726,7 +729,8 @@ def conectar_whatsapp(entrada=input, puente=None,
             numero_confirmado = True
             estado["telefono"] = telefono
             whatsapp.guardar_estado(estado)
-        decir("Conectando con WhatsApp. Espera un momento.")
+        decir("Conectando con WhatsApp. Te voy anunciando "
+              "cada paso mientras espera.")
         try:
             puente.conectar(telefono, _avisar_codigo_whatsapp)
             break
@@ -777,6 +781,7 @@ def conectar_whatsapp(entrada=input, puente=None,
 
 def atender_whatsapp(puente=None, entrada=input):
     """Modo escucha de WhatsApp: cola semanal con salvaguardas."""
+    decir("WhatsApp, atender tu canal.")
     estado = whatsapp.cargar_estado()
     if not estado.get("canal_jid"):
         decir("Todavía no elegiste tu canal de WhatsApp. Conecta "
@@ -850,6 +855,20 @@ def atender_whatsapp_en_segundo_plano():
 
 def menu_whatsapp(entrada=input):
     decir("WhatsApp, tu canal.")
+    try:
+        return _menu_whatsapp(entrada)
+    except KeyboardInterrupt:
+        decir("Volviste al menú principal. Nada se publicó.")
+        return 0
+    except Exception:
+        decir("Algo salió mal en WhatsApp y no pude seguir ahí. "
+              "Tu canal y tus datos no se dañaron. Vuelves al "
+              "menú principal.")
+        anunciar_error(traceback.format_exc())
+        return 0
+
+
+def _menu_whatsapp(entrada=input):
     decir(whatsapp.AVISO_RIESGO)
     while True:
         estado = whatsapp.cargar_estado()
