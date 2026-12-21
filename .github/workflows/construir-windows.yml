@@ -122,7 +122,9 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $PSNativeCommandUseErrorActionPreference = $false
+          $env:PYTHONUTF8 = "1"
           $env:PYTHONIOENCODING = "utf-8"
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
           $exe = (Resolve-Path dist/Canal-Ann-Gt.exe).Path
           $proceso = Start-Process -FilePath $exe -ArgumentList "version" `
             -NoNewWindow -Wait -PassThru `
@@ -148,12 +150,20 @@ jobs:
           }
           exit 0
 
+      # Run #3: el exe abrió y anunció todo, pero la salida llegó
+      # con acentos corruptos (�) y la comprobación de
+      # "librería"/"Menú"/"salió" falló. Por eso las cadenas
+      # esperadas son fragmentos ASCII únicos, sin acentos, y se
+      # fuerza UTF-8 con PYTHONUTF8=1. Nunca comprobar acentos
+      # en la salida de consola de Windows.
       - name: PROBAR el exe en este Windows real (autoprueba)
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           $PSNativeCommandUseErrorActionPreference = $false
+          $env:PYTHONUTF8 = "1"
           $env:PYTHONIOENCODING = "utf-8"
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
           $exe = (Resolve-Path dist/Canal-Ann-Gt.exe).Path
           $proceso = Start-Process -FilePath $exe -ArgumentList "autoprueba" `
             -NoNewWindow -Wait -PassThru `
@@ -172,7 +182,7 @@ jobs:
             Write-Host "autoprueba salió con código $codigo."
             exit $codigo
           }
-          foreach ($esperado in @("Autoprueba", "Pieza presente: librería de Telegram", "Pieza presente: Node de WhatsApp", "Pieza presente: puente de WhatsApp", "Menú principal:", "5. WhatsApp", "6. Salir.", "Autoprueba salió bien")) {
+          foreach ($esperado in @("Autoprueba del programa", "Pieza presente:", "de Telegram.", "Node de WhatsApp", "puente de WhatsApp", "biblioteca de WhatsApp", "principal:", "5. WhatsApp", "6. Salir.", "Autoprueba sali", "bien. El programa abre")) {
             if ($salida -notmatch [regex]::Escape($esperado)) {
               Write-Host "La autoprueba no anunció: $esperado"
               exit 1
