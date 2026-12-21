@@ -1,0 +1,11 @@
+config.local.json
+datos-tdlib/
+.venv/
+__pycache__/
+datos-whatsapp/
+whatsapp-estado.json
+cola-whatsapp.json
+registro-whatsapp.txt
+semana-whatsapp-*.json
+whatsapp/node_modules/
+whatsapp/node/
