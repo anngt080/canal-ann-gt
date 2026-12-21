@@ -1,5 +1,6 @@
 """Pruebas del asistente accesible, en modo simulado."""
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -145,7 +146,7 @@ class EleccionCanalWhatsApp(unittest.TestCase):
     CANAL = {"jid": "120363000000000000@newsletter",
              "nombre": "Ann Gt", "es_admin": True}
 
-    def _correr(self, puente, respuestas):
+    def _correr(self, puente, respuestas, **opciones):
         anuncios = []
         estado = {}
         original = (asistente.decir, whatsapp.guardar_estado)
@@ -155,7 +156,7 @@ class EleccionCanalWhatsApp(unittest.TestCase):
             ok = asistente._elegir_canal_whatsapp(
                 puente, estado,
                 entrada=entrada_script(respuestas),
-                dormir=lambda s: None)
+                dormir=lambda s: None, **opciones)
         finally:
             asistente.decir, whatsapp.guardar_estado = original
         return ok, estado, "\n".join(anuncios)
@@ -228,6 +229,61 @@ class EleccionCanalWhatsApp(unittest.TestCase):
         self.assertTrue(ok)
         self.assertNotIn("GraphQL", texto)
         self.assertIn("Todavía no pude leer tus canales", texto)
+
+
+    def test_puente_lento_avisa_mientras_espera_y_elige(self):
+        canal = self.CANAL
+
+        class PuenteLentoDeVerdad:
+            def listar_canales(self):
+                time.sleep(0.35)
+                return [canal]
+
+        ok, estado, texto = self._correr(
+            PuenteLentoDeVerdad(), ["1"],
+            tiempo_limite_lista=2, aviso_cada=0.1)
+        self.assertTrue(ok)
+        self.assertEqual(estado["canal_jid"], canal["jid"])
+        self.assertGreaterEqual(
+            texto.count("Sigo buscando tus canales"), 2)
+
+    def test_puente_colgado_vence_avisa_y_ofrece_opciones(self):
+        class PuenteColgado:
+            def listar_canales(self):
+                time.sleep(5)
+                return []
+
+        inicio = time.monotonic()
+        ok, estado, texto = self._correr(
+            PuenteColgado(), ["3"],
+            tiempo_limite_lista=0.3, aviso_cada=0.1)
+        self.assertLess(time.monotonic() - inicio, 2)
+        self.assertFalse(ok)
+        self.assertNotIn("canal_jid", estado)
+        self.assertIn("Sigo buscando tus canales", texto)
+        self.assertIn("tardó demasiado", texto)
+        self.assertIn("1 para buscar tu lista otra vez", texto)
+        self.assertIn("2 para pegar el enlace", texto)
+        self.assertIn("3 para dejarlo para después", texto)
+
+    def test_tras_vencer_puede_reintentar_y_encontrar(self):
+        canal = self.CANAL
+
+        class PuenteQueSeCuelgaUnaVez:
+            def __init__(self):
+                self.llamadas = 0
+
+            def listar_canales(self):
+                self.llamadas += 1
+                if self.llamadas == 1:
+                    time.sleep(5)
+                return [canal]
+
+        ok, estado, texto = self._correr(
+            PuenteQueSeCuelgaUnaVez(), ["1", "1"],
+            tiempo_limite_lista=0.3, aviso_cada=0.1)
+        self.assertTrue(ok)
+        self.assertEqual(estado["canal_jid"], canal["jid"])
 
     def test_dejar_para_despues_no_elige(self):
         class PuenteVacio:
