@@ -106,8 +106,20 @@ function canalDeMeta(meta) {
   }
 }
 
+// Ninguna consulta a WhatsApp puede colgarse: cada una tiene
+// límite de tiempo y la lista completa también, para que el
+// programa nunca se quede buscando en silencio.
+function conLimite(promesa, ms) {
+  return Promise.race([
+    promesa,
+    new Promise((_, rechazar) => setTimeout(
+      () => rechazar(new Error('Todavía no pude leer tus canales.')), ms))
+  ])
+}
+
 async function datosCanal(jid) {
-  const meta = await sock.newsletterMetadata('jid', jid)
+  const meta = await conLimite(
+    sock.newsletterMetadata('jid', jid), 5000)
   if (!meta) return null
   return canalDeMeta({ ...meta, id: meta.id || jid })
 }
@@ -119,7 +131,7 @@ async function datosCanal(jid) {
 // sincronizados queda solo como respaldo, porque puede venir
 // vacía aunque su canal exista y ella sea administradora.
 async function canalesSuscritos() {
-  const resultado = await sock.query({
+  const resultado = await conLimite(sock.query({
     tag: 'iq',
     attrs: {
       id: sock.generateMessageTag(),
@@ -133,7 +145,7 @@ async function canalesSuscritos() {
       content: Buffer.from(
         JSON.stringify({ variables: {} }), 'utf-8')
     }]
-  })
+  }), 10000)
   const hijo = Array.isArray(resultado?.content)
     ? resultado.content.find((nodo) => nodo.tag === 'result')
     : null
@@ -151,7 +163,9 @@ async function canalesSuscritos() {
     throw new Error('Todavía no pude leer tus canales.')
   }
   const canales = []
+  const limiteLista = Date.now() + 8000
   for (const meta of lista) {
+    if (Date.now() > limiteLista) break
     let canal = canalDeMeta(meta)
     if (!canal) continue
     if (!canal.rol) {
@@ -164,15 +178,19 @@ async function canalesSuscritos() {
 }
 
 async function canalesDeChatsSincronizados(esperarMs) {
-  const limite = Date.now() + esperarMs
+  // Espera acotada: jamás sincronización infinita. En total,
+  // con la lectura de cada canal, no pasa de unos 8 segundos.
+  const limiteTotal = Date.now() + 8000
+  const limite = Math.min(Date.now() + esperarMs, limiteTotal)
   while (chatsConocidos.size === 0 && Date.now() < limite) {
-    await new Promise((resolve) => setTimeout(resolve, 1000))
+    await new Promise((resolve) => setTimeout(resolve, 500))
   }
   if (chatsConocidos.size > 0) {
-    await new Promise((resolve) => setTimeout(resolve, 2000))
+    await new Promise((resolve) => setTimeout(resolve, 1000))
   }
   const canales = []
   for (const jid of chatsConocidos.keys()) {
+    if (Date.now() > limiteTotal) break
     try {
       const canal = await datosCanal(jid)
       if (canal && canal.es_admin) canales.push(canal)
@@ -307,7 +325,7 @@ const ordenes = {
       }
     } catch { /* se prueba el respaldo de chats sincronizados */ }
     if (porJid.size === 0) {
-      for (const canal of await canalesDeChatsSincronizados(12000)) {
+      for (const canal of await canalesDeChatsSincronizados(5000)) {
         porJid.set(canal.jid, canal)
       }
     }
@@ -325,7 +343,8 @@ const ordenes = {
     const clave = coincidencia ? coincidencia[1] : enlace
     let meta
     try {
-      meta = await sock.newsletterMetadata('invite', clave)
+      meta = await conLimite(
+        sock.newsletterMetadata('invite', clave), 10000)
     } catch {
       // Con enlaces largos esta lectura falla en Baileys; el
       // error técnico no sale del puente.
