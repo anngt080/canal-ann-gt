@@ -102,3 +102,15 @@ class Configuracion(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSilencioTdlib(unittest.TestCase):
+    def test_registros_a_archivo_y_verbosidad_cero(self):
+        from club.cliente import peticiones_silencio_tdlib
+        peticiones = peticiones_silencio_tdlib("datos-tdlib")
+        self.assertEqual(peticiones[0]["@type"], "setLogStream")
+        self.assertTrue(peticiones[0]["log_stream"]["path"]
+                        .endswith("registro-tdlib.txt"))
+        self.assertEqual(peticiones[1],
+                         {"@type": "setLogVerbosityLevel",
+                          "new_verbosity_level": 0})
