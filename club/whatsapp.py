@@ -593,14 +593,17 @@ class PuenteWhatsApp:
                 "motivo", "WhatsApp no aceptó el emparejamiento."))
 
     def listar_canales(self) -> list[dict]:
+        # Límite corto por intento: si WhatsApp no responde en
+        # 20 segundos, se anuncia y se ofrecen opciones; jamás
+        # se queda buscando en silencio.
         respuesta = self.pedir({"orden": "listar_canales"},
-                               tiempo_espera=90)
+                               tiempo_espera=20)
         return respuesta.get("canales") or []
 
     def canal_por_enlace(self, enlace: str) -> dict | None:
         respuesta = self.pedir(
             {"orden": "canal_por_enlace", "enlace": enlace},
-            tiempo_espera=60)
+            tiempo_espera=20)
         return respuesta.get("canal")
 
     def fijar_canal(self, canal_jid: str) -> None:
