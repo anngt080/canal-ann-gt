@@ -1,7 +1,7 @@
 GUÍA PARA ANN GT — PROGRAMA DE TU CANAL EN WINDOWS
 ===================================================
 
-CÓMO SE USA (versión 0.8.5)
+CÓMO SE USA (versión 0.8.7)
 1. Descarga el archivo Canal-Ann-Gt.exe. Es un solo archivo.
 2. Ábrelo donde quede, en Descargas o en el Escritorio,
    pulsando Intro sobre él. No hay instalador, no hay que
@@ -10,7 +10,7 @@ CÓMO SE USA (versión 0.8.5)
    primera vez: Tabulador hasta «Más información», Intro,
    Tabulador hasta «Ejecutar de todas formas», Intro.
 4. NVDA te anuncia: Programa del canal Ann Gt, versión
-   0.8.5. Luego te lee el menú principal.
+   0.8.7. Luego te lee el menú principal.
 5. Para elegir una opción, escribe su número y pulsa Intro.
    Por ejemplo, 5 e Intro entra a WhatsApp; 1 e Intro
    conecta tu Telegram; 6 e Intro sale.
@@ -23,7 +23,7 @@ anunció su versión, verificó sus piezas y leyó su menú.
 
 QUÉ VA A PASAR LA PRIMERA VEZ
 1. Se abre una ventana negra de texto. NVDA te va a leer:
-   Abriendo tu programa, versión 0.8.5. Espera un momento.
+   Abriendo tu programa, versión 0.8.7. Espera un momento.
    Luego anuncia en qué carpeta se prepara y verifica pieza
    por pieza. Si algo falla, anuncia el paso exacto, la
    carpeta, el archivo y el código de error de Windows, y
@@ -235,6 +235,11 @@ actualice correctamente.
    consulta el repositorio público de Ann Gt en GitHub,
    github.com/anngt080/canal-ann-gt. Tú no tienes que
    configurar nada.
+9. Al actualizar no tienes que borrar nada a mano: el programa
+   nuevo ocupa el lugar del anterior y, al abrirse, borra solo
+   el archivo viejo que Windows deja mientras la ventana
+   anterior se cierra. Y una versión recién publicada aparece
+   de inmediato al buscar actualizaciones, sin esperar.
 
 
 WHATSAPP, TU CANAL (NUEVO EN LA VERSIÓN 0.6.0)
@@ -276,11 +281,13 @@ CÓMO CONECTAR TU WHATSAPP, PASO A PASO
    programa.
 7. Cuando conecte, NVDA te lee: WhatsApp conectado como
    dispositivo vinculado.
-8. Luego busca tus canales donde eres administradora. Espera
-   unos segundos mientras WhatsApp los sincroniza; si tu canal
-   todavía no aparece, el programa lo intenta otra vez solo y
-   te lo anuncia. Cuando salga la lista numerada, escribe el
-   número de tu canal y pulsa Intro. Pegar el enlace de tu
+8. Luego busca tus canales donde eres administradora. Mientras
+   busca, NVDA te avisa cada pocos segundos que sigue buscando;
+   nunca se queda callado. Cada intento dura máximo 20
+   segundos: si WhatsApp no responde, NVDA te lo dice en
+   palabras simples y te ofrece buscar otra vez, pegar el
+   enlace o dejarlo para después. Cuando salga la lista
+   numerada, escribe el número de tu canal y pulsa Intro. Pegar el enlace de tu
    canal es solo un respaldo: si WhatsApp no puede leerlo,
    NVDA te lo dice en palabras simples y el programa vuelve a
    buscar tu lista, sin cerrarse.

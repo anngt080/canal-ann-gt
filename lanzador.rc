@@ -15,11 +15,11 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Ann Gt"
             VALUE "FileDescription", "Programa del canal Ann Gt en Telegram"
-            VALUE "FileVersion", "0.8.5"
+            VALUE "FileVersion", "0.8.7"
             VALUE "InternalName", "Canal-Ann-Gt"
             VALUE "OriginalFilename", "Canal-Ann-Gt.exe"
             VALUE "ProductName", "Canal Ann Gt"
-            VALUE "ProductVersion", "0.8.5"
+            VALUE "ProductVersion", "0.8.7"
         END
     END
     BLOCK "VarFileInfo"

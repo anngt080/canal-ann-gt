@@ -10,6 +10,7 @@ Nada se publica en el canal sin que ella escriba SI en pantalla.
 """
 import getpass
 import re
+import threading
 import sys
 import time
 import traceback
@@ -47,7 +48,7 @@ except Exception:  # noqa: BLE001 - se anuncia en main()
     asegurar_carpeta_datos = carpeta_ejecutable = None
     carpeta_recursos = None
 
-VERSION = "0.8.5"
+VERSION = "0.8.7"
 
 MENSAJE_PRUEBA = (
     "Hola 🌨️🌊 Ya estoy conectando mi canal con mi programa. "
@@ -513,8 +514,49 @@ def _guardar_canal_whatsapp(estado, canal):
     return True
 
 
+def _consultar_puente_con_avisos(consulta, tiempo_limite=20,
+                                 aviso_cada=10,
+                                 mensaje_espera=None):
+    """Consulta al puente sin silencio largo ni cuelgue.
+
+    La consulta corre en un hilo aparte: cada aviso_cada segundos
+    se anuncia que sigue buscando, y si vence tiempo_limite se
+    abandona la espera con TimeoutError para ofrecer reintentar,
+    pegar el enlace o dejarlo para después. Nunca se queda
+    callado buscando para siempre.
+    """
+    resultado = {}
+
+    def correr():
+        try:
+            resultado["valor"] = consulta()
+        except BaseException as error:  # se relanza en el hilo principal
+            resultado["error"] = error
+
+    hilo = threading.Thread(target=correr, daemon=True)
+    hilo.start()
+    limite = time.monotonic() + tiempo_limite
+    while True:
+        restante = limite - time.monotonic()
+        if restante <= 0:
+            raise TimeoutError(
+                "WhatsApp tardó demasiado en responder.")
+        hilo.join(min(aviso_cada, restante))
+        if not hilo.is_alive():
+            break
+        if time.monotonic() < limite:
+            decir(mensaje_espera or (
+                "Sigo buscando tus canales de WhatsApp, espera. "
+                "No se cerró el programa."))
+    if "error" in resultado:
+        raise resultado["error"]
+    return resultado.get("valor")
+
+
+
 def _elegir_canal_whatsapp(puente, estado, entrada=input,
-                           dormir=time.sleep, intentos_lista=3):
+                           dormir=time.sleep, intentos_lista=3,
+                           tiempo_limite_lista=20, aviso_cada=10):
     """Elige su canal desde la lista de canales que administra.
 
     La lista es el camino principal: se espera la sincronización
@@ -533,7 +575,18 @@ def _elegir_canal_whatsapp(puente, estado, entrada=input,
                 decir("Sigo esperando que WhatsApp sincronice tus "
                       "canales. Vuelvo a buscar tu lista.")
             try:
-                canales = puente.listar_canales() or []
+                canales = _consultar_puente_con_avisos(
+                    puente.listar_canales,
+                    tiempo_limite=tiempo_limite_lista,
+                    aviso_cada=aviso_cada) or []
+            except TimeoutError:
+                # Venció el límite: no se insiste en silencio,
+                # se le ofrecen las opciones de una vez.
+                decir("No pude leer tus canales ahorita porque "
+                      "WhatsApp tardó demasiado en responder. "
+                      "Tu canal existe y no se cerró el programa.")
+                canales = []
+                break
             except Exception:
                 # Nunca se le anuncia el error técnico.
                 decir("Todavía no pude leer tus canales.")
@@ -585,7 +638,13 @@ def _elegir_canal_whatsapp(puente, estado, entrada=input,
         if not enlace:
             continue
         try:
-            canal = puente.canal_por_enlace(enlace)
+            canal = _consultar_puente_con_avisos(
+                lambda: puente.canal_por_enlace(enlace),
+                tiempo_limite=tiempo_limite_lista,
+                aviso_cada=aviso_cada,
+                mensaje_espera=("Sigo leyendo tu enlace de "
+                                "WhatsApp, espera. No se cerró "
+                                "el programa."))
         except Exception:
             # El enlace largo a veces no se puede leer; el error
             # técnico nunca se le anuncia. Se vuelve a la lista.
@@ -994,6 +1053,27 @@ def autoprueba(recursos=None):
     return 0
 
 
+def limpiar_residuales_en_segundo_plano():
+    """Borra el .viejo de la actualización anterior, en silencio.
+
+    En segundo plano y con reintentos durante un minuto: la
+    ventana vieja puede seguir abierta unos segundos tras
+    actualizar y Windows no deja borrar su .exe hasta que se
+    cierra. Ann Gt no borra nada a mano y no se le anuncia
+    ningún error técnico si tarda.
+    """
+    import threading
+
+    def limpiar():
+        try:
+            actualizador.limpiar_residuales_actualizacion(
+                intentos=120, espera=0.5)
+        except Exception:
+            pass  # se reintenta en el próximo arranque
+
+    threading.Thread(target=limpiar, daemon=True).start()
+
+
 def main(argumentos=None, entrada=input):
     """Arranque blindado: pase lo que pase, algo se anuncia.
 
@@ -1011,6 +1091,7 @@ def main(argumentos=None, entrada=input):
     try:
         if "autoprueba" in argumentos:
             return autoprueba()
+        limpiar_residuales_en_segundo_plano()
         if "automatico" in argumentos:
             return arranque_automatico(entrada)
         return menu(entrada)
