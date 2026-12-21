@@ -462,14 +462,25 @@ class PuenteWhatsApp:
     def arrancar(self):
         if self.proceso and self.proceso.poll() is None:
             return
+        # Primer anuncio antes de cualquier espera: abrir el puente
+        # puede tardar y Ann Gt no debe escuchar silencio.
+        self.avisar("Abriendo la conexión de WhatsApp en tu "
+                    "laptop. Espera un momento.")
         entorno = dict(os.environ)
         entorno["CANAL_DATOS_WHATSAPP"] = str(self.carpeta_sesion)
-        self.carpeta_sesion.parent.mkdir(parents=True, exist_ok=True)
-        self.proceso = subprocess.Popen(
-            self.comando, cwd=str(RAIZ), env=entorno,
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-            errors="replace", bufsize=1)
+        try:
+            self.carpeta_sesion.parent.mkdir(parents=True,
+                                             exist_ok=True)
+            self.proceso = subprocess.Popen(
+                self.comando, cwd=str(RAIZ), env=entorno,
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT, text=True,
+                encoding="utf-8", errors="replace", bufsize=1)
+        except OSError:
+            self.proceso = None
+            raise SesionCerrada(
+                "No pude abrir la conexión de WhatsApp en esta "
+                "laptop. No se cerró el programa.")
         self._hilo = threading.Thread(target=self._leer, daemon=True)
         self._hilo.start()
 
@@ -487,20 +498,33 @@ class PuenteWhatsApp:
             elif "evento" in datos:
                 self._eventos.put(datos)
 
-    def pedir(self, orden: dict, tiempo_espera=120) -> dict:
+    def pedir(self, orden: dict, tiempo_espera=120,
+              mensaje_espera=None, aviso_cada=5) -> dict:
         self.arrancar()
         self._siguiente_id += 1
         orden = dict(orden, id=self._siguiente_id)
-        self.proceso.stdin.write(json.dumps(orden) + "\n")
-        self.proceso.stdin.flush()
-        limite = time.time() + tiempo_espera
-        while time.time() < limite:
+        try:
+            self.proceso.stdin.write(json.dumps(orden) + "\n")
+            self.proceso.stdin.flush()
+        except (OSError, ValueError):
+            raise SesionCerrada(
+                "La conexión de WhatsApp se cerró. No se cerró "
+                "el programa.")
+        limite = time.monotonic() + tiempo_espera
+        proximo_aviso = time.monotonic() + aviso_cada
+        while time.monotonic() < limite:
             try:
-                respuesta = self._respuestas.get(timeout=1)
+                respuesta = self._respuestas.get(
+                    timeout=min(0.5, aviso_cada))
             except queue.Empty:
                 if self.proceso.poll() is not None:
                     raise SesionCerrada(
-                        "El puente de WhatsApp se cerró.")
+                        "La conexión de WhatsApp se cerró. "
+                        "No se cerró el programa.")
+                if (mensaje_espera
+                        and time.monotonic() >= proximo_aviso):
+                    self.avisar(mensaje_espera)
+                    proximo_aviso = time.monotonic() + aviso_cada
                 continue
             if respuesta.get("respuesta_a") == orden["id"]:
                 if not respuesta.get("ok"):
@@ -517,15 +541,24 @@ class PuenteWhatsApp:
                 return respuesta
         raise TimeoutError("WhatsApp tardó demasiado en responder.")
 
-    def esperar_evento(self, nombres, tiempo_espera=180):
-        limite = time.time() + tiempo_espera
-        while time.time() < limite:
+    def esperar_evento(self, nombres, tiempo_espera=180,
+                       mensaje_espera=None, aviso_cada=5):
+        limite = time.monotonic() + tiempo_espera
+        proximo_aviso = time.monotonic() + aviso_cada
+        while time.monotonic() < limite:
             try:
-                evento = self._eventos.get(timeout=1)
+                evento = self._eventos.get(
+                    timeout=min(0.5, aviso_cada))
             except queue.Empty:
                 if self.proceso and self.proceso.poll() is not None:
                     return {"evento": "sesion_cerrada",
-                            "motivo": "El puente de WhatsApp se cerró."}
+                            "motivo": "La conexión de WhatsApp se "
+                                      "cerró. No se cerró el "
+                                      "programa."}
+                if (mensaje_espera
+                        and time.monotonic() >= proximo_aviso):
+                    self.avisar(mensaje_espera)
+                    proximo_aviso = time.monotonic() + aviso_cada
                 continue
             if evento.get("evento") in nombres:
                 return evento
@@ -545,7 +578,7 @@ class PuenteWhatsApp:
         raise ErrorEmparejamiento(motivo)
 
     def conectar(self, telefono: str, avisar_codigo,
-                 tiempo_espera=180) -> dict:
+                 tiempo_espera=180, aviso_cada=5) -> dict:
         """Empareja con código de 8 caracteres o reusa la sesión."""
         registrada = hay_sesion_registrada(self.carpeta_sesion)
         numero = normalizar_telefono_emparejamiento(telefono)
@@ -562,29 +595,49 @@ class PuenteWhatsApp:
             self.avisar(
                 "Voy a pedir el código para tu número terminado en "
                 + numero[-4:] + ".")
-        self.arrancar()
         try:
-            self.pedir({"orden": "conectar", "telefono": numero},
-                       tiempo_espera=30)
+            self.arrancar()
+            self.pedir(
+                {"orden": "conectar", "telefono": numero},
+                tiempo_espera=min(30, tiempo_espera),
+                aviso_cada=aviso_cada,
+                mensaje_espera=(
+                    "Sigo abriendo tu WhatsApp, espera. "
+                    "No se cerró el programa."))
         except Exception as error:
             self._fallo_conexion(
                 "WhatsApp no aceptó empezar el emparejamiento. "
                 + str(error))
-        limite = time.time() + tiempo_espera
+        limite = time.monotonic() + tiempo_espera
+        codigo_anunciado = False
         while True:
-            restante = limite - time.time()
+            restante = limite - time.monotonic()
             if restante <= 0:
                 self._fallo_conexion(
                     "El código de emparejamiento venció o WhatsApp "
                     "no lo aceptó.")
+            if registrada:
+                espera = ("Sigo conectando tu sesión guardada de "
+                          "WhatsApp, espera. No se cerró el "
+                          "programa.")
+            elif codigo_anunciado:
+                espera = ("Sigo esperando que escribas el código "
+                          "en tu teléfono, espera. No se cerró "
+                          "el programa.")
+            else:
+                espera = ("Sigo esperando el código de "
+                          "emparejamiento de WhatsApp, espera. "
+                          "No se cerró el programa.")
             evento = self.esperar_evento(
                 {"codigo_emparejamiento", "conectado"},
-                tiempo_espera=restante)
+                tiempo_espera=restante, mensaje_espera=espera,
+                aviso_cada=aviso_cada)
             if evento is None:
                 self._fallo_conexion(
                     "El código de emparejamiento venció o WhatsApp "
                     "no lo aceptó.")
             if evento["evento"] == "codigo_emparejamiento":
+                codigo_anunciado = True
                 avisar_codigo(evento.get("codigo", ""))
                 continue
             if evento["evento"] == "conectado":
@@ -610,18 +663,24 @@ class PuenteWhatsApp:
         if not es_jid_canal(canal_jid):
             raise ValueError("Eso no es un canal de WhatsApp.")
         self.pedir({"orden": "fijar_canal", "canal": canal_jid},
-                   tiempo_espera=30)
+                   tiempo_espera=30,
+                   mensaje_espera=("Sigo fijando tu canal de "
+                                   "WhatsApp, espera."))
 
     def publicar(self, canal_jid: str, texto: str) -> None:
         if not es_jid_canal(canal_jid):
             raise ValueError("El destino no es un canal de WhatsApp. "
                              "No publico nada.")
         self.pedir({"orden": "publicar", "canal": canal_jid,
-                    "texto": texto}, tiempo_espera=90)
+                    "texto": texto}, tiempo_espera=90,
+                   mensaje_espera=("Sigo publicando en tu canal "
+                                   "de WhatsApp, espera."))
 
     def desconectar(self) -> None:
         try:
-            self.pedir({"orden": "desconectar"}, tiempo_espera=30)
+            self.pedir({"orden": "desconectar"}, tiempo_espera=30,
+                       mensaje_espera=("Sigo desconectando "
+                                       "WhatsApp, espera."))
         finally:
             self.cerrar()
 
