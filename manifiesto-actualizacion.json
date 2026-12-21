@@ -1,6 +1,6 @@
 {
-  "version": "0.7.0",
-  "url": "https://github.com/anngt080/canal-ann-gt/releases/download/v0.7.0/Canal-Ann-Gt-v0.7.0.exe",
-  "sha256": "843f4c1a3cd1014b88c07a8fe866ebeb86a6589db1b554b0f22e25e3e83615dd",
-  "notas": "Rediseño: un solo archivo que se prepara solo al abrirlo, donde sea que esté. Ya no hay instalador ni carpetas que buscar; tus datos y sesiones no se tocan."
+  "version": "0.7.1",
+  "url": "https://github.com/anngt080/canal-ann-gt/releases/download/v0.7.1/Canal-Ann-Gt-v0.7.1.exe",
+  "sha256": "ecc6abd20680ec1238c511f39159c1e4cc520f253fe271fa8f5b73fd61aa2779",
+  "notas": "Diagnóstico hablado: anuncia su versión al abrir, prueba carpetas escribibles con alternativas junto al archivo, verifica pieza por pieza y si algo falla dice el paso, la carpeta, el archivo y el código de Windows. Tus datos no se tocan."
 }
