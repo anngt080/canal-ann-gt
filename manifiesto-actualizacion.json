@@ -1,6 +1,6 @@
 {
-  "version": "0.6.0",
-  "url": "https://github.com/anngt080/canal-ann-gt/releases/download/v0.6.0/canal-ann-gt-windows-v0.6.0.zip",
-  "sha256": "51038dac7c99149cc279bccb46cb14e2bd936b8e3415ae226766ad9c87b226fb",
-  "notas": "Nuevo: módulo WhatsApp para tu canal, con código de emparejamiento en texto, semana separada y salvaguardas de cuidado. No es oficial; el programa te avisa el riesgo antes de conectar."
+  "version": "0.6.1",
+  "url": "https://github.com/anngt080/canal-ann-gt/releases/download/v0.6.1/canal-ann-gt-windows-v0.6.1.zip",
+  "sha256": "9f2824aa6a07f5f0ad3a5db282be3541b5ee2d85d1f7b001d27cab0358e056e3",
+  "notas": "Arreglo urgente: el programa ya anuncia al abrir y nunca queda en blanco; si algo falla, lo dice en español simple y guarda el detalle en error-programa.txt. La ventana solo se cierra con Intro."
 }
