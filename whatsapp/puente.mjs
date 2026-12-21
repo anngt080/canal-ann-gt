@@ -1,0 +1,268 @@
+// Puente WhatsApp del programa del canal Ann Gt (v0.6.0).
+//
+// Usa Baileys (@whiskeysockets/baileys), biblioteca NO oficial de
+// WhatsApp Web, como dispositivo vinculado. Ann Gt decidió usarlo
+// informada del riesgo para su número. Salvaguardas por diseño:
+// - Solo sabe publicar texto en UN canal fijado (@newsletter).
+//   No existe orden para enviar mensajes a personas ni grupos, y
+//   publicar a cualquier otro destino se rechaza aquí mismo.
+// - Emparejamiento con código de 8 caracteres en texto
+//   (requestPairingCode), sin QR visual: accesible con NVDA/Jieshuo.
+// - Si WhatsApp cierra la sesión (401) o marca restricción (403),
+//   avisa y se detiene. No reintenta en bucle.
+// - La sesión vive solo en ../datos-whatsapp, en su laptop.
+//
+// Protocolo con el programa Python: líneas JSON por stdin/stdout.
+import readline from 'node:readline'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import makeWASocket, {
+  DisconnectReason,
+  fetchLatestBaileysVersion,
+  useMultiFileAuthState
+} from '@whiskeysockets/baileys'
+import pino from 'pino'
+
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const CARPETA_SESION = process.env.CANAL_DATOS_WHATSAPP
+  || path.join(RAIZ, 'datos-whatsapp')
+
+let sock = null
+let canalPermitido = null
+let telefonoPendiente = null
+let codigoPedido = false
+let reconexiones = 0
+let detenido = false
+const chatsConocidos = new Map() // jid -> nombre
+
+function emitir(datos) {
+  process.stdout.write(JSON.stringify(datos) + '\n')
+}
+
+function responder(id, datos) {
+  emitir({ respuesta_a: id, ok: true, ...datos })
+}
+
+function responderError(id, error, sesionCerrada = false) {
+  emitir({
+    respuesta_a: id,
+    ok: false,
+    error: String(error?.message || error || 'Error desconocido'),
+    sesion_cerrada: sesionCerrada
+  })
+}
+
+function esCanal(jid) {
+  return /^\d+@newsletter$/.test(String(jid || ''))
+}
+
+function recordarChats(chats) {
+  for (const chat of chats || []) {
+    const jid = chat?.id || chat?.jid
+    if (esCanal(jid)) {
+      chatsConocidos.set(jid, chat.name || chat.subject || '')
+    }
+  }
+}
+
+async function datosCanal(jid) {
+  const meta = await sock.newsletterMetadata('jid', jid)
+  if (!meta) return null
+  const rol = meta.viewer_metadata?.role || null
+  return {
+    jid: meta.id || jid,
+    nombre: meta.name || chatsConocidos.get(jid) || 'Canal sin nombre',
+    rol,
+    es_admin: rol === 'OWNER' || rol === 'ADMIN',
+    suscriptores: meta.subscribers ?? null
+  }
+}
+
+async function conectar() {
+  if (sock) return
+  detenido = false
+  const { state, saveCreds } = await useMultiFileAuthState(CARPETA_SESION)
+  let version
+  try {
+    ;({ version } = await fetchLatestBaileysVersion())
+  } catch {
+    version = undefined // sin red para consultar: Baileys usa la suya
+  }
+  sock = makeWASocket({
+    version,
+    auth: state,
+    logger: pino({ level: 'silent' }),
+    browser: ['Canal Ann Gt', 'Chrome', '1.0'],
+    syncFullHistory: false,
+    markOnlineOnConnect: false
+  })
+  sock.ev.on('creds.update', saveCreds)
+  sock.ev.on('messaging-history.set', ({ chats }) => recordarChats(chats))
+  sock.ev.on('chats.upsert', recordarChats)
+  sock.ev.on('chats.update', recordarChats)
+  sock.ev.on('connection.update', async (actualizacion) => {
+    const { connection, lastDisconnect, qr } = actualizacion
+    if (qr && telefonoPendiente && !sock.authState.creds.registered
+        && !codigoPedido) {
+      codigoPedido = true
+      try {
+        const codigo = await sock.requestPairingCode(telefonoPendiente)
+        emitir({ evento: 'codigo_emparejamiento', codigo })
+      } catch (error) {
+        codigoPedido = false
+        emitir({
+          evento: 'sesion_cerrada',
+          motivo: 'WhatsApp no aceptó pedir el código de '
+            + 'emparejamiento. Revisa el número e inténtalo otra vez.'
+        })
+      }
+    }
+    if (connection === 'open') {
+      reconexiones = 0
+      telefonoPendiente = null
+      emitir({ evento: 'conectado' })
+    }
+    if (connection === 'close') {
+      const codigo = lastDisconnect?.error?.output?.statusCode
+      sock = null
+      if (detenido) return
+      if (codigo === DisconnectReason.loggedOut) {
+        emitir({
+          evento: 'sesion_cerrada',
+          motivo: 'WhatsApp cerró la sesión de este programa. '
+            + 'No insisto. Si quieres, vuelve a conectar desde '
+            + 'el menú cuando tú decidas.'
+        })
+        return
+      }
+      if (codigo === DisconnectReason.forbidden) {
+        emitir({
+          evento: 'restriccion',
+          motivo: 'WhatsApp marcó una restricción para esta '
+            + 'conexión. Me detengo por cuidado de tu número '
+            + 'y no reintento.'
+        })
+        return
+      }
+      if (codigo === DisconnectReason.restartRequired
+          || reconexiones < 3) {
+        // 515 tras emparejar es normal: se reconecta una vez.
+        reconexiones += 1
+        const espera = codigo === DisconnectReason.restartRequired
+          ? 1000 : 30000 * reconexiones
+        setTimeout(() => { conectar().catch(() => {}) }, espera)
+        return
+      }
+      emitir({
+        evento: 'sesion_cerrada',
+        motivo: 'La conexión con WhatsApp se cayó varias veces. '
+          + 'Me detengo sin insistir; revisa tu internet y abre '
+          + 'el programa otra vez cuando quieras.'
+      })
+    }
+  })
+}
+
+const ordenes = {
+  async conectar(datos) {
+    telefonoPendiente = String(datos.telefono || '').replace(/\D/g, '')
+    codigoPedido = false
+    await conectar()
+    return {}
+  },
+
+  async listar_canales() {
+    if (!sock) throw new Error('WhatsApp no está conectado.')
+    // Dar tiempo a que llegue la lista de chats del historial.
+    await new Promise((resolve) => setTimeout(resolve, 4000))
+    const canales = []
+    for (const jid of chatsConocidos.keys()) {
+      try {
+        const canal = await datosCanal(jid)
+        if (canal && canal.es_admin) canales.push(canal)
+      } catch { /* canal ilegible: se omite, sin insistir */ }
+    }
+    return { canales }
+  },
+
+  async canal_por_enlace(datos) {
+    if (!sock) throw new Error('WhatsApp no está conectado.')
+    const enlace = String(datos.enlace || '').trim()
+    const coincidencia = enlace.match(
+      /whatsapp\.com\/channel\/([A-Za-z0-9]+)/)
+    const clave = coincidencia ? coincidencia[1] : enlace
+    const meta = await sock.newsletterMetadata('invite', clave)
+    if (!meta) return { canal: null }
+    const rol = meta.viewer_metadata?.role || null
+    return {
+      canal: {
+        jid: meta.id,
+        nombre: meta.name || 'Canal sin nombre',
+        rol,
+        es_admin: rol === 'OWNER' || rol === 'ADMIN',
+        suscriptores: meta.subscribers ?? null
+      }
+    }
+  },
+
+  async fijar_canal(datos) {
+    if (!esCanal(datos.canal)) {
+      throw new Error('Eso no es un canal de WhatsApp.')
+    }
+    canalPermitido = datos.canal
+    return {}
+  },
+
+  async publicar(datos) {
+    if (!sock) throw new Error('WhatsApp no está conectado.')
+    if (!esCanal(datos.canal) || datos.canal !== canalPermitido) {
+      throw new Error(
+        'Destino no permitido: este programa solo publica en tu '
+        + 'canal elegido, nunca a personas ni grupos.')
+    }
+    const texto = String(datos.texto || '').trim()
+    if (!texto) throw new Error('La publicación está vacía.')
+    await sock.sendMessage(canalPermitido, { text: texto })
+    return {}
+  },
+
+  async desconectar() {
+    detenido = true
+    if (sock) {
+      try { await sock.logout() } catch { /* ya estaba fuera */ }
+      sock = null
+    }
+    return {}
+  },
+
+  async salir() {
+    detenido = true
+    if (sock) {
+      try { sock.end(undefined) } catch { /* cierre tranquilo */ }
+      sock = null
+    }
+    setTimeout(() => process.exit(0), 200)
+    return {}
+  }
+}
+
+const lector = readline.createInterface({ input: process.stdin })
+lector.on('line', async (linea) => {
+  let datos
+  try {
+    datos = JSON.parse(linea)
+  } catch {
+    return
+  }
+  const orden = ordenes[datos.orden]
+  if (!orden) {
+    if (datos.id) responderError(datos.id, 'Orden no conocida.')
+    return
+  }
+  try {
+    const resultado = await orden(datos)
+    if (datos.id) responder(datos.id, resultado || {})
+  } catch (error) {
+    if (datos.id) responderError(datos.id, error)
+  }
+})
