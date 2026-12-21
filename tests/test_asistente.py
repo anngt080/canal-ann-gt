@@ -139,3 +139,101 @@ class ReintentoWhatsApp(unittest.TestCase):
         self.assertIn("dura unos 3 minutos", texto)
         self.assertIn("límite de dispositivos vinculados", texto)
         self.assertIn("intentarlo otra vez", texto)
+
+
+class EleccionCanalWhatsApp(unittest.TestCase):
+    CANAL = {"jid": "120363000000000000@newsletter",
+             "nombre": "Ann Gt", "es_admin": True}
+
+    def _correr(self, puente, respuestas):
+        anuncios = []
+        estado = {}
+        original = (asistente.decir, whatsapp.guardar_estado)
+        asistente.decir = anuncios.append
+        whatsapp.guardar_estado = lambda datos: None
+        try:
+            ok = asistente._elegir_canal_whatsapp(
+                puente, estado,
+                entrada=entrada_script(respuestas),
+                dormir=lambda s: None)
+        finally:
+            asistente.decir, whatsapp.guardar_estado = original
+        return ok, estado, "\n".join(anuncios)
+
+    def test_lista_llega_tras_reintentar_y_elige_por_numero(self):
+        canal = self.CANAL
+
+        class PuenteLento:
+            def __init__(self):
+                self.llamadas = 0
+
+            def listar_canales(self):
+                self.llamadas += 1
+                return [] if self.llamadas < 3 else [canal]
+
+        puente = PuenteLento()
+        ok, estado, texto = self._correr(puente, ["1"])
+        self.assertTrue(ok)
+        self.assertEqual(puente.llamadas, 3)
+        self.assertEqual(estado["canal_jid"], canal["jid"])
+        self.assertIn("sincroniza", texto)
+        self.assertIn("1. Ann Gt.", texto)
+
+    def test_enlace_roto_no_muestra_error_tecnico_y_vuelve_a_lista(self):
+        canal = self.CANAL
+
+        class PuenteEnlaceRoto:
+            def __init__(self):
+                self.llamadas = 0
+
+            def listar_canales(self):
+                self.llamadas += 1
+                # Vacía en los 3 primeros intentos; tras el enlace
+                # roto, la lista ya trae su canal.
+                return [] if self.llamadas <= 3 else [canal]
+
+            def canal_por_enlace(self, enlace):
+                raise RuntimeError(
+                    "GraphQL server error: Bad Request")
+
+        puente = PuenteEnlaceRoto()
+        ok, estado, texto = self._correr(
+            puente,
+            ["2",
+             "https://whatsapp.com/channel/0029VaAjlsD65yDDnHz5ip0",
+             "1"])
+        self.assertTrue(ok)
+        self.assertEqual(estado["canal_jid"], canal["jid"])
+        self.assertNotIn("GraphQL", texto)
+        self.assertNotIn("Bad Request", texto)
+        self.assertIn("WhatsApp no pudo leer ese enlace ahorita",
+                      texto)
+        self.assertIn("Vuelvo a buscar tu lista", texto)
+
+    def test_lista_con_error_tecnico_no_se_anuncia(self):
+        canal = self.CANAL
+
+        class PuenteConError:
+            def __init__(self):
+                self.llamadas = 0
+
+            def listar_canales(self):
+                self.llamadas += 1
+                if self.llamadas == 1:
+                    raise RuntimeError(
+                        "GraphQL server error: Bad Request")
+                return [canal]
+
+        ok, estado, texto = self._correr(PuenteConError(), ["1"])
+        self.assertTrue(ok)
+        self.assertNotIn("GraphQL", texto)
+        self.assertIn("Todavía no pude leer tus canales", texto)
+
+    def test_dejar_para_despues_no_elige(self):
+        class PuenteVacio:
+            def listar_canales(self):
+                return []
+
+        ok, estado, texto = self._correr(PuenteVacio(), ["3"])
+        self.assertFalse(ok)
+        self.assertNotIn("canal_jid", estado)
