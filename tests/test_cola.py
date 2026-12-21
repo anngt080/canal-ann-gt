@@ -101,6 +101,80 @@ class ColaTest(unittest.TestCase):
         self.assertEqual(publicadas, 0)
         self.assertEqual(cliente.enviados, [])
 
+    # --- semana en línea (v0.8.3): ella no descarga archivos -----
+    def descargar_simulado(self, datos):
+        crudo = json.dumps(datos, ensure_ascii=False).encode("utf-8")
+        return lambda url: crudo
+
+    def test_semana_en_linea_no_duplica_la_ya_publicada(self):
+        # Su cola local ya trae la semana y la de hoy 10:00 publicada.
+        self.cola.importar_archivo(self.escribir_semana(self.semana()))
+        self.cola.datos["publicaciones"][0]["estado"] = "publicada"
+        self.cola.guardar()
+        # En línea llega la misma semana más el mensaje de regreso.
+        datos = self.semana()
+        datos["publicaciones"].insert(1, {
+            "fecha": "2026-12-21", "hora": "11:30", "tipo": "mensaje",
+            "texto": "Estoy de vuelta 🌨️🌊 Desaparecí como un año "
+                     "entero, pero ya regresé. Aquí se canta, se ríe "
+                     "y se cuenta el chisme."})
+        entraron = self.cola.revisar_semana_en_linea(
+            descargar=self.descargar_simulado(datos), forzar=True)
+        self.assertEqual(entraron, 1)  # solo el regreso, nada duplicado
+        textos = [p.get("texto") for p in self.cola.datos["publicaciones"]]
+        self.assertEqual(textos.count("Primera 🌨️🌊 #AnnGt"), 1)
+        self.assertTrue(any("Semana nueva recibida" in a
+                            for a in self.avisos))
+        # Misma semana otra vez: silencio, sin duplicar ni anunciar.
+        avisos_antes = len(self.avisos)
+        self.assertEqual(self.cola.revisar_semana_en_linea(
+            descargar=self.descargar_simulado(datos), forzar=True), 0)
+        self.assertEqual(len(self.avisos), avisos_antes)
+        self.assertEqual(len(self.cola.datos["publicaciones"]), 4)
+
+    def test_semana_en_linea_cambiada_anuncia_solo_al_cambiar(self):
+        self.cola.revisar_semana_en_linea(
+            descargar=self.descargar_simulado(self.semana()),
+            forzar=True)
+        datos = self.semana()
+        datos["publicaciones"].append(
+            {"fecha": "2026-12-24", "hora": "10:00", "tipo": "mensaje",
+             "texto": "Nueva 🌨️🌊 #AnnGt"})
+        self.assertEqual(self.cola.revisar_semana_en_linea(
+            descargar=self.descargar_simulado(datos), forzar=True), 1)
+        recibidas = [a for a in self.avisos
+                     if "Semana nueva recibida" in a]
+        self.assertEqual(len(recibidas), 2)
+
+    def test_sin_conexion_avisa_una_vez_y_sigue_con_la_cola(self):
+        self.cola.importar_archivo(self.escribir_semana(self.semana()))
+
+        def sin_red(url):
+            raise OSError("sin conexión")
+        for _ in range(2):
+            self.assertEqual(self.cola.revisar_semana_en_linea(
+                descargar=sin_red, forzar=True), 0)
+        self.assertEqual(len(self.cola.pendientes()), 3)
+        self.assertEqual(len([a for a in self.avisos
+                              if "sin conexión" in a]), 1)
+
+    def test_semana_en_linea_sin_aprobar_no_entra(self):
+        entraron = self.cola.revisar_semana_en_linea(
+            descargar=self.descargar_simulado(
+                self.semana(aprobado="no")), forzar=True)
+        self.assertEqual(entraron, 0)
+        self.assertEqual(self.cola.pendientes(), [])
+        self.assertFalse(any("Semana nueva recibida" in a
+                             for a in self.avisos))
+
+    def test_semana_en_linea_respeta_el_intervalo(self):
+        descargar = self.descargar_simulado(self.semana())
+        self.assertEqual(self.cola.revisar_semana_en_linea(
+            descargar=descargar, ahora_ts=1000.0), 3)
+        # Antes de 15 minutos no vuelve a bajar nada.
+        self.assertEqual(self.cola.revisar_semana_en_linea(
+            descargar=descargar, ahora_ts=1100.0), 0)
+
     def test_error_reintenta_y_marca(self):
         class ClienteQueFalla(ClienteSimulado):
             def enviar_mensaje(self, chat_id, texto):
