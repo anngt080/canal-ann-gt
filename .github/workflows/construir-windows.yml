@@ -105,37 +105,81 @@ jobs:
           if (-not (Test-Path dist/Canal-Ann-Gt.exe)) { throw "PyInstaller no dejó el exe." }
           Write-Host "Exe construido: $((Get-Item dist/Canal-Ann-Gt.exe).Length) bytes."
 
+      # OJO pwsh en Actions (run #2: el exe imprimió éxito pero el
+      # paso salió 1 y no subió artifact):
+      # - Nada de `& exe ... 2>&1`: PowerShell convierte cada línea
+      #   de stderr nativo en ErrorRecord y con el
+      #   $ErrorActionPreference=Stop que pone Actions, eso mata el
+      #   paso aunque el exe salga 0.
+      # - El wrapper pwsh de Actions termina con
+      #   `exit $LASTEXITCODE` si existe: un código viejo de un
+      #   comando nativo anterior puede tumbar un paso bueno.
+      # Por eso: Start-Process con stdout/stderr a archivos
+      # separados, el código se lee del proceso justo al terminar,
+      # y cada paso cierra con `exit` explícito. Manda el exe.
       - name: PROBAR el exe en este Windows real (version)
         shell: pwsh
         run: |
-          $env:PYTHONIOENCODING = "utf-8"
+          $ErrorActionPreference = "Stop"
           $PSNativeCommandUseErrorActionPreference = $false
-          & dist/Canal-Ann-Gt.exe version > salida-version.txt 2>&1
-          $codigo = $LASTEXITCODE
+          $env:PYTHONIOENCODING = "utf-8"
+          $exe = (Resolve-Path dist/Canal-Ann-Gt.exe).Path
+          $proceso = Start-Process -FilePath $exe -ArgumentList "version" `
+            -NoNewWindow -Wait -PassThru `
+            -RedirectStandardOutput salida-version.txt `
+            -RedirectStandardError salida-version-errores.txt
+          $proceso.WaitForExit()
+          $proceso.Refresh()
+          $codigo = $proceso.ExitCode
           $salida = Get-Content salida-version.txt -Raw -Encoding utf8
+          $errores = Get-Content salida-version-errores.txt -Raw -Encoding utf8
           Write-Host "----- salida de: Canal-Ann-Gt.exe version -----"
           Write-Host $salida
-          Write-Host "----- código de salida: $codigo -----"
-          if ($codigo -ne 0) { throw "version salió con código $codigo." }
+          if ($errores) { Write-Host "----- stderr -----"; Write-Host $errores }
+          Write-Host "----- código de salida del exe: $codigo -----"
+          if ($codigo -ne 0) {
+            Write-Host "version salió con código $codigo."
+            exit $codigo
+          }
           $version = (Get-Content VERSION).Trim()
-          if ($salida -notmatch [regex]::Escape($version)) { throw "No anunció la versión $version." }
+          if ($salida -notmatch [regex]::Escape($version)) {
+            Write-Host "No anunció la versión $version."
+            exit 1
+          }
+          exit 0
 
       - name: PROBAR el exe en este Windows real (autoprueba)
         shell: pwsh
         run: |
-          $env:PYTHONIOENCODING = "utf-8"
+          $ErrorActionPreference = "Stop"
           $PSNativeCommandUseErrorActionPreference = $false
-          & dist/Canal-Ann-Gt.exe autoprueba > salida-autoprueba.txt 2>&1
-          $codigo = $LASTEXITCODE
+          $env:PYTHONIOENCODING = "utf-8"
+          $exe = (Resolve-Path dist/Canal-Ann-Gt.exe).Path
+          $proceso = Start-Process -FilePath $exe -ArgumentList "autoprueba" `
+            -NoNewWindow -Wait -PassThru `
+            -RedirectStandardOutput salida-autoprueba.txt `
+            -RedirectStandardError salida-autoprueba-errores.txt
+          $proceso.WaitForExit()
+          $proceso.Refresh()
+          $codigo = $proceso.ExitCode
           $salida = Get-Content salida-autoprueba.txt -Raw -Encoding utf8
+          $errores = Get-Content salida-autoprueba-errores.txt -Raw -Encoding utf8
           Write-Host "----- salida de: Canal-Ann-Gt.exe autoprueba -----"
           Write-Host $salida
-          Write-Host "----- código de salida: $codigo -----"
-          if ($codigo -ne 0) { throw "autoprueba salió con código $codigo." }
+          if ($errores) { Write-Host "----- stderr -----"; Write-Host $errores }
+          Write-Host "----- código de salida del exe: $codigo -----"
+          if ($codigo -ne 0) {
+            Write-Host "autoprueba salió con código $codigo."
+            exit $codigo
+          }
           foreach ($esperado in @("Autoprueba", "Pieza presente: librería de Telegram", "Pieza presente: Node de WhatsApp", "Pieza presente: puente de WhatsApp", "Menú principal:", "5. WhatsApp", "6. Salir.", "Autoprueba salió bien")) {
-            if ($salida -notmatch [regex]::Escape($esperado)) { throw "La autoprueba no anunció: $esperado" }
+            if ($salida -notmatch [regex]::Escape($esperado)) {
+              Write-Host "La autoprueba no anunció: $esperado"
+              exit 1
+            }
           }
           Write-Host "El exe abre en Windows real, anuncia su versión, trae sus piezas y lee su menú."
+          exit 0
 
       - name: Subir el exe probado como artifact
         uses: actions/upload-artifact@v4
