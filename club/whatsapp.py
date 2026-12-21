@@ -23,9 +23,13 @@ obligatorias, sin excepciones:
    (archivo semana-whatsapp-AAAA-MM-DD.json con "aprobado": "si"),
    con contenido distinto al de Telegram.
 
-La conexión real la hace whatsapp/puente.mjs con Baileys
-(@whiskeysockets/baileys), como dispositivo vinculado, emparejado
-con código de 8 caracteres que ella lee en texto (sin QR visual).
+La conexión real la hace el puente Go con whatsmeow
+(whatsapp-go/, compilado a whatsapp/puente-whatsapp.exe en
+Windows), como dispositivo vinculado, emparejado con código
+telefónico que ella lee en texto (sin QR visual). Baileys se
+descartó el 21 de diciembre de 2026 tras fallar todo el día con
+emparejamiento, lista de canales vacía, cuelgues y silencios;
+whatsmeow trae PairPhone y GetSubscribedNewsletters de fábrica.
 La sesión queda solo en su laptop, en datos-whatsapp.
 """
 import hashlib
@@ -164,11 +168,16 @@ def hay_sesion_registrada(carpeta=None) -> bool:
     """True solo si el emparejamiento terminó alguna vez.
 
     Un intento fallido también deja archivos en datos-whatsapp,
-    pero eso no es una sesión conectada: creds.json queda sin
-    registrar. Distinguirlo permite limpiar el intento fallido
-    sin tocar jamás una sesión que sí conectó.
+    pero eso no es una sesión conectada. El puente Go deja la
+    marca sesion-registrada.json solo cuando el emparejamiento
+    terminó; creds.json es la marca vieja de Baileys y se sigue
+    aceptando por si quedó una sesión anterior. Distinguirlo
+    permite limpiar el intento fallido sin tocar jamás una
+    sesión que sí conectó.
     """
     carpeta = Path(carpeta or CARPETA_SESION)
+    if (carpeta / "sesion-registrada.json").exists():
+        return True
     try:
         credenciales = json.loads(
             (carpeta / "creds.json").read_text(encoding="utf-8"))
@@ -425,18 +434,24 @@ class ColaWhatsApp:
         return publicadas
 
 
-# --- puente Node (Baileys) ---------------------------------------------
-def _ruta_node(raiz=None) -> Path:
+# --- puente Go (whatsmeow) ---------------------------------------------
+def _comando_puente(raiz=None) -> list:
+    """Comando del puente WhatsApp: el ejecutable Go compilado.
+
+    En Windows viaja dentro del programa como
+    whatsapp/puente-whatsapp.exe. El puente Node/Baileys quedó
+    solo como respaldo de desarrollo si el ejecutable no está.
+    """
     raiz = Path(raiz or RAIZ_RECURSOS)
-    for candidata in (raiz / "whatsapp" / "node" / "node.exe",
-                      raiz / "whatsapp" / "node" / "node"):
+    for candidata in (raiz / "whatsapp" / "puente-whatsapp.exe",
+                      raiz / "whatsapp" / "puente-whatsapp"):
         if candidata.exists():
-            return candidata
-    return Path("node")  # respaldo: Node del sistema
+            return [str(candidata)]
+    return ["node", str(raiz / "whatsapp" / "puente.mjs")]
 
 
 class PuenteWhatsApp:
-    """Habla con whatsapp/puente.mjs por líneas JSON.
+    """Habla con el puente Go (whatsmeow) por líneas JSON.
 
     El puente solo sabe hacer cuatro cosas: conectar con código de
     emparejamiento, listar canales donde ella es administradora,
@@ -449,10 +464,7 @@ class PuenteWhatsApp:
         self.raiz = Path(raiz or RAIZ_RECURSOS)
         self.avisar = avisar
         self.carpeta_sesion = Path(carpeta_sesion or CARPETA_SESION)
-        self.comando = comando or [
-            str(_ruta_node(self.raiz)),
-            str(self.raiz / "whatsapp" / "puente.mjs"),
-        ]
+        self.comando = comando or _comando_puente(self.raiz)
         self.proceso = None
         self._respuestas = queue.Queue()
         self._eventos = queue.Queue()
