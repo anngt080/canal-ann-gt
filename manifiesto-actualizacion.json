@@ -1,6 +1,6 @@
 {
-  "version": "0.7.1",
-  "url": "https://github.com/anngt080/canal-ann-gt/releases/download/v0.7.1/Canal-Ann-Gt-v0.7.1.exe",
-  "sha256": "ecc6abd20680ec1238c511f39159c1e4cc520f253fe271fa8f5b73fd61aa2779",
-  "notas": "Diagnóstico hablado: anuncia su versión al abrir, prueba carpetas escribibles con alternativas junto al archivo, verifica pieza por pieza y si algo falla dice el paso, la carpeta, el archivo y el código de Windows. Tus datos no se tocan."
+  "version": "0.8.0",
+  "url": "https://github.com/anngt080/canal-ann-gt/releases/download/v0.8.0/Canal-Ann-Gt.exe",
+  "sha256": "737b06f043aa70c1b49929260b68dc33add14f73437bb62c4994fa8d350f2155",
+  "notas": "Un solo archivo probado en Windows real: anuncia su versión y su menú al abrir. Telegram y WhatsApp en el mismo programa, tus datos no se tocan."
 }
