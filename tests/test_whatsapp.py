@@ -192,11 +192,14 @@ class EmparejamientoWhatsApp(unittest.TestCase):
             sesion.mkdir()
             (sesion / "creds.json").write_text(
                 json.dumps({"registered": False}), encoding="utf-8")
+            (sesion / "sesion.db").write_bytes(b"intento go")
             avisos, ordenes = [], []
             puente = self._puente(sesion, avisos)
 
             def pedir(orden, tiempo_espera=30, **kw):
-                ordenes.append((orden, sesion.exists()))
+                ordenes.append((orden,
+                                (sesion / "creds.json").exists(),
+                                (sesion / "sesion.db").exists()))
                 return {"ok": True}
 
             puente.pedir = pedir
@@ -211,15 +214,21 @@ class EmparejamientoWhatsApp(unittest.TestCase):
             self.assertNotIn("6671234567", " ".join(avisos))
             self.assertEqual(ordenes[0][0]["telefono"],
                              "5216671234567")
-            # El intento fallido anterior se limpió antes de pedir.
-            self.assertFalse(ordenes[0][1])
+            # El intento Go fallido se limpió antes de pedir, pero
+            # creds.json de Baileys queda intacto como respaldo.
+            self.assertTrue(ordenes[0][1])
+            self.assertFalse(ordenes[0][2])
 
-    def test_fallo_limpia_sesion_no_registrada(self):
+    def test_fallo_limpia_solo_intento_go_y_respeta_baileys(self):
         with tempfile.TemporaryDirectory() as tmp:
             sesion = Path(tmp) / "datos-whatsapp"
             sesion.mkdir()
+            contenido_creds = json.dumps({"registered": False})
             (sesion / "creds.json").write_text(
-                json.dumps({"registered": False}), encoding="utf-8")
+                contenido_creds, encoding="utf-8")
+            (sesion / "app-state-sync-key-1.json").write_text(
+                "{}", encoding="utf-8")
+            (sesion / "sesion.db").write_bytes(b"intento go")
             puente = self._puente(sesion, [])
             puente.pedir = lambda orden, tiempo_espera=30, **kw: {"ok": True}
             puente.esperar_evento = (
@@ -228,16 +237,49 @@ class EmparejamientoWhatsApp(unittest.TestCase):
                     "motivo": "WhatsApp no aceptó el código."})
             with self.assertRaises(whatsapp.ErrorEmparejamiento):
                 puente.conectar("+526671234567", lambda codigo: None)
-            self.assertFalse(sesion.exists())
+            # Solo se quitó el intento Go; Baileys intacto.
+            self.assertFalse((sesion / "sesion.db").exists())
+            self.assertEqual(
+                (sesion / "creds.json").read_text(encoding="utf-8"),
+                contenido_creds)
+            self.assertTrue(
+                (sesion / "app-state-sync-key-1.json").exists())
 
-    def test_fallo_no_borra_sesion_registrada(self):
+    def test_creds_baileys_registrado_no_impide_emparejar(self):
+        # Regresión v0.8.9: creds.json viejo con registered=true
+        # no es sesión del puente Go; debe pedir código nuevo y
+        # dejar el archivo byte por byte igual.
         with tempfile.TemporaryDirectory() as tmp:
             sesion = Path(tmp) / "datos-whatsapp"
             sesion.mkdir()
-            (sesion / "creds.json").write_text(json.dumps({
+            contenido_creds = json.dumps({
                 "registered": True,
-                "me": {"id": "5216671234567@s.whatsapp.net"}}),
-                encoding="utf-8")
+                "me": {"id": "5216671234567@s.whatsapp.net"}})
+            (sesion / "creds.json").write_text(
+                contenido_creds, encoding="utf-8")
+            self.assertFalse(
+                whatsapp.hay_sesion_registrada(sesion))
+            avisos = []
+            puente = self._puente(sesion, avisos)
+            puente.pedir = lambda orden, tiempo_espera=30, **kw: {
+                "ok": True}
+            puente.esperar_evento = (
+                lambda nombres, tiempo_espera=180, **kw:
+                {"evento": "conectado"})
+            puente.conectar("+526671234567", lambda codigo: None)
+            self.assertTrue(any("Voy a pedir el código" in a
+                                for a in avisos))
+            self.assertEqual(
+                (sesion / "creds.json").read_text(encoding="utf-8"),
+                contenido_creds)
+
+    def test_fallo_no_borra_sesion_go_registrada(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sesion = Path(tmp) / "datos-whatsapp"
+            sesion.mkdir()
+            (sesion / "sesion.db").write_bytes(b"sqlite")
+            (sesion / "sesion-registrada.json").write_text(
+                '{"registrada": true}', encoding="utf-8")
             avisos = []
             puente = self._puente(sesion, avisos)
             puente.pedir = lambda orden, tiempo_espera=30, **kw: {"ok": True}
@@ -248,7 +290,9 @@ class EmparejamientoWhatsApp(unittest.TestCase):
             with self.assertRaises(
                     whatsapp.SesionCerrada):
                 puente.conectar("+526671234567", lambda codigo: None)
-            self.assertTrue((sesion / "creds.json").exists())
+            self.assertTrue((sesion / "sesion.db").exists())
+            self.assertTrue(
+                (sesion / "sesion-registrada.json").exists())
             self.assertEqual(avisos, [])
 
 
@@ -295,10 +339,9 @@ class SinSilencioWhatsApp(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             sesion = Path(tmp) / "datos-whatsapp"
             sesion.mkdir()
-            (sesion / "creds.json").write_text(json.dumps({
-                "registered": True,
-                "me": {"id": "5216671234567@s.whatsapp.net"}}),
-                encoding="utf-8")
+            (sesion / "sesion.db").write_bytes(b"sqlite")
+            (sesion / "sesion-registrada.json").write_text(
+                '{"registrada": true}', encoding="utf-8")
             avisos = []
             puente = whatsapp.PuenteWhatsApp(
                 avisar=avisos.append, carpeta_sesion=sesion)
@@ -344,6 +387,22 @@ class TestPuenteGo(unittest.TestCase):
             self.assertFalse(
                 whatsapp.limpiar_sesion_fallida(sesion))
             self.assertTrue(sesion.exists())
+
+    def test_creds_baileys_solo_no_cuenta_y_no_se_toca(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sesion = Path(tmp) / "datos-whatsapp"
+            sesion.mkdir()
+            contenido = json.dumps({
+                "registered": True,
+                "me": {"id": "5216671234567@s.whatsapp.net"}})
+            (sesion / "creds.json").write_text(
+                contenido, encoding="utf-8")
+            self.assertFalse(
+                whatsapp.hay_sesion_registrada(sesion))
+            whatsapp.limpiar_sesion_fallida(sesion)
+            self.assertEqual(
+                (sesion / "creds.json").read_text(encoding="utf-8"),
+                contenido)
 
 
 if __name__ == "__main__":
