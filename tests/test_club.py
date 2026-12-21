@@ -114,3 +114,24 @@ class TestSilencioTdlib(unittest.TestCase):
         self.assertEqual(peticiones[1],
                          {"@type": "setLogVerbosityLevel",
                           "new_verbosity_level": 0})
+
+
+class TestEsperaAnunciada(unittest.TestCase):
+    def test_llamar_avisa_mientras_espera(self):
+        from club.cliente import ClienteTdlib
+        cliente = ClienteTdlib.__new__(ClienteTdlib)
+        cliente._extra = 0
+        avisos = []
+        cliente.avisar = avisos.append
+        cliente._enviar = lambda peticion: None
+        respuestas = [None, None,
+                      {"@type": "chat", "id": 1, "@extra": "club-1"}]
+        cliente._recibir = lambda espera=1.0: (
+            respuestas.pop(0) if respuestas else None)
+        cliente._procesar_actualizacion = lambda a, r: None
+        resultado = cliente.llamar(
+            "searchPublicChat", espera_total=5, aviso_cada=0,
+            mensaje_espera="Sigo buscando tu canal, espera.",
+            username="anngt_oficial")
+        self.assertEqual(resultado["id"], 1)
+        self.assertTrue(any("Sigo buscando" in a for a in avisos))

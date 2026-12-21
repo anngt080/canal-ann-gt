@@ -48,3 +48,44 @@ class AsistenteSimulado(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CanalGuardadoYBusqueda(unittest.TestCase):
+    def test_canal_guardado_no_busca_de_nuevo(self):
+        from club.config import Config
+        class ClienteQueNoDebeBuscar:
+            def buscar_chat_publico(self, usuario):
+                raise AssertionError("no debió buscar")
+        config = Config(canal_id=-100123, canal_usuario="anngt_oficial")
+        self.assertTrue(asistente.identificar_canal(
+            ClienteQueNoDebeBuscar(), config, guardar=False))
+
+    def test_busqueda_con_reintentos_anunciados(self):
+        from club.config import Config
+        class ClienteLento:
+            def __init__(self):
+                self.intentos = 0
+            def buscar_chat_publico(self, usuario):
+                self.intentos += 1
+                if self.intentos < 3:
+                    raise TimeoutError("Telegram no respondió")
+                return {"@type": "chat", "id": -100999,
+                        "title": "Ann gt"}
+            def grupo_vinculado(self, chat):
+                return None
+        config = Config(canal_usuario="anngt_oficial")
+        cliente = ClienteLento()
+        self.assertTrue(asistente.identificar_canal(
+            cliente, config, guardar=False, dormir=lambda s: None))
+        self.assertEqual(cliente.intentos, 3)
+        self.assertEqual(config.canal_id, -100999)
+
+    def test_busqueda_fallida_no_cierra(self):
+        from club.config import Config
+        class ClienteSinRed:
+            def buscar_chat_publico(self, usuario):
+                raise TimeoutError("sin respuesta")
+        config = Config(canal_usuario="anngt_oficial")
+        self.assertFalse(asistente.identificar_canal(
+            ClienteSinRed(), config, guardar=False,
+            dormir=lambda s: None))
