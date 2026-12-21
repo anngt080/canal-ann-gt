@@ -1,0 +1,129 @@
+# Construye Canal-Ann-Gt.exe en Windows real y lo EJECUTA ahí
+# mismo antes de entregarlo: si el .exe no abre, no anuncia su
+# versión o no lee su menú, este workflow falla y no hay entrega.
+# (Lección de las v0.6/v0.7: nunca más entregar sin probar en
+# Windows de verdad.)
+name: Construir y probar en Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "asistente.py"
+      - "club/**"
+      - "whatsapp/puente.mjs"
+      - "whatsapp/package.json"
+      - "whatsapp/package-lock.json"
+      - "textos.json"
+      - "VERSION"
+      - ".github/workflows/construir-windows.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  construir:
+    runs-on: windows-latest
+    steps:
+      - name: Bajar el código
+        uses: actions/checkout@v4
+
+      - name: Python oficial
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Node para instalar el puente de WhatsApp
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Instalar dependencias del puente (Baileys)
+        working-directory: whatsapp
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+
+      - name: Node portable oficial para Windows (va dentro del exe)
+        shell: pwsh
+        run: |
+          $version = "v22.14.0"
+          Invoke-WebRequest "https://nodejs.org/dist/$version/node-$version-win-x64.zip" -OutFile node-win.zip
+          Invoke-WebRequest "https://nodejs.org/dist/$version/SHASUMS256.txt" -OutFile SHASUMS256.txt
+          $esperada = (Select-String -Path SHASUMS256.txt -Pattern "node-$version-win-x64.zip").Line.Split(" ")[0]
+          $real = (Get-FileHash node-win.zip -Algorithm SHA256).Hash.ToLower()
+          if ($real -ne $esperada) { throw "La huella de Node no coincide. No sigo." }
+          Expand-Archive node-win.zip -DestinationPath node-extraido
+          New-Item -ItemType Directory -Force whatsapp/node | Out-Null
+          Copy-Item "node-extraido/node-$version-win-x64/node.exe" whatsapp/node/node.exe
+          Copy-Item "node-extraido/node-$version-win-x64/LICENSE" whatsapp/node/LICENSE
+          Write-Host "node.exe portable listo y verificado."
+
+      - name: Librería de Telegram tdjson.dll (paquete python-telegram)
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "python-telegram>=2.0"
+          $dll = python -c "import telegram, pathlib; print(pathlib.Path(telegram.__file__).parent / 'lib' / 'tdjson.dll')"
+          Write-Host "tdjson.dll en: $dll"
+          if (-not (Test-Path $dll)) { throw "El paquete python-telegram no trajo tdjson.dll para Windows." }
+          Copy-Item $dll tdjson.dll
+          Write-Host "tdjson.dll lista: $((Get-Item tdjson.dll).Length) bytes."
+
+      - name: Pruebas locales del programa
+        shell: pwsh
+        run: |
+          python -m pip install pytest
+          python -m pytest tests/test_autoprueba.py tests/test_arranque.py tests/test_club.py tests/test_cola.py tests/test_whatsapp.py tests/test_inicio_windows.py tests/test_actualizador.py -q
+
+      - name: Construir Canal-Ann-Gt.exe con PyInstaller
+        shell: pwsh
+        run: |
+          python -m pip install pyinstaller
+          pyinstaller --noconfirm --clean --onefile --console `
+            --name Canal-Ann-Gt `
+            --exclude-module telegram `
+            --add-data "textos.json;." `
+            --add-data "VERSION;." `
+            --add-data "actualizaciones.json;." `
+            --add-data "GUIA-WINDOWS.txt;." `
+            --add-binary "tdjson.dll;." `
+            --add-data "whatsapp/puente.mjs;whatsapp" `
+            --add-data "whatsapp/package.json;whatsapp" `
+            --add-data "whatsapp/node_modules;whatsapp/node_modules" `
+            --add-data "whatsapp/node;whatsapp/node" `
+            asistente.py
+          if (-not (Test-Path dist/Canal-Ann-Gt.exe)) { throw "PyInstaller no dejó el exe." }
+          Write-Host "Exe construido: $((Get-Item dist/Canal-Ann-Gt.exe).Length) bytes."
+
+      - name: PROBAR el exe en este Windows real (version)
+        shell: pwsh
+        run: |
+          $salida = & dist/Canal-Ann-Gt.exe version 2>&1 | Out-String
+          $codigo = $LASTEXITCODE
+          Write-Host "----- salida de: Canal-Ann-Gt.exe version -----"
+          Write-Host $salida
+          Write-Host "----- código de salida: $codigo -----"
+          if ($codigo -ne 0) { throw "version salió con código $codigo." }
+          $version = (Get-Content VERSION).Trim()
+          if ($salida -notmatch [regex]::Escape($version)) { throw "No anunció la versión $version." }
+
+      - name: PROBAR el exe en este Windows real (autoprueba)
+        shell: pwsh
+        run: |
+          $salida = & dist/Canal-Ann-Gt.exe autoprueba 2>&1 | Out-String
+          $codigo = $LASTEXITCODE
+          Write-Host "----- salida de: Canal-Ann-Gt.exe autoprueba -----"
+          Write-Host $salida
+          Write-Host "----- código de salida: $codigo -----"
+          if ($codigo -ne 0) { throw "autoprueba salió con código $codigo." }
+          foreach ($esperado in @("Autoprueba", "Pieza presente: librería de Telegram", "Pieza presente: Node de WhatsApp", "Pieza presente: puente de WhatsApp", "Menú principal:", "5. WhatsApp", "6. Salir.", "Autoprueba salió bien")) {
+            if ($salida -notmatch [regex]::Escape($esperado)) { throw "La autoprueba no anunció: $esperado" }
+          }
+          Write-Host "El exe abre en Windows real, anuncia su versión, trae sus piezas y lee su menú."
+
+      - name: Subir el exe probado como artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Canal-Ann-Gt-exe
+          path: dist/Canal-Ann-Gt.exe
+          if-no-files-found: error
