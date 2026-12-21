@@ -1,6 +1,6 @@
 {
-  "version": "0.8.8",
-  "url": "https://github.com/anngt080/canal-ann-gt/releases/download/v0.8.8/Canal-Ann-Gt.exe",
-  "sha256": "a870f6459dcf3cf181f855b9dad10215895681416d5515684e141f0356fabd77",
-  "notas": "WhatsApp anuncia cada paso, sin silencios. Tus datos no se tocan."
+  "version": "0.8.9",
+  "url": "https://github.com/anngt080/canal-ann-gt/releases/download/v0.8.9/Canal-Ann-Gt.exe",
+  "sha256": "29deef7f38af66b04a08e810fca88fac53189ac2c1843374eeaa5aff792ed7a0",
+  "notas": "WhatsApp con biblioteca nueva: código telefónico y lista real de tus canales. Tendrás que emparejar otra vez. Tus datos de Telegram no se tocan."
 }
