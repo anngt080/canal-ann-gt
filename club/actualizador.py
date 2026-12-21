@@ -40,6 +40,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -105,7 +107,24 @@ def url_manifiesto(raiz=None):
     return ""
 
 
-def _descargar_bytes(url):
+def _url_sin_cache(url):
+    """La misma dirección con una marca de tiempo única.
+
+    El manifiesto vive en raw.githubusercontent.com, que guarda
+    una copia en caché unos minutos: sin esta marca, una versión
+    recién publicada no aparecía y el programa anunciaba que ya
+    estaba en la más nueva (le pasó a Ann Gt con la 0.8.5).
+    """
+    partes = urllib.parse.urlsplit(url)
+    consulta = [(clave, valor) for clave, valor in
+                urllib.parse.parse_qsl(partes.query)
+                if clave != "_"]
+    consulta.append(("_", str(int(time.time() * 1000))))
+    return urllib.parse.urlunsplit(partes._replace(
+        query=urllib.parse.urlencode(consulta)))
+
+
+def _descargar_bytes(url, sin_cache=False):
     if url.startswith("file://"):
         return Path(urllib.request.url2pathname(
             url[len("file://"):])).read_bytes()
@@ -113,14 +132,25 @@ def _descargar_bytes(url):
         raise ValueError(
             "La dirección de actualizaciones no es segura "
             "(debe empezar con https). No descargo nada.")
-    peticion = urllib.request.Request(
-        url, headers={"User-Agent": "CanalAnnGt-Actualizador"})
+    cabeceras = {"User-Agent": "CanalAnnGt-Actualizador"}
+    if sin_cache:
+        url = _url_sin_cache(url)
+        cabeceras.update({
+            "Cache-Control": "no-cache",
+            "Pragma": "no-cache",
+            "Expires": "0",
+        })
+    peticion = urllib.request.Request(url, headers=cabeceras)
     with urllib.request.urlopen(peticion, timeout=30) as respuesta:
         return respuesta.read()
 
 
 def leer_manifiesto(url, descargar=None):
-    descargar = descargar or _descargar_bytes
+    if descargar is None:
+        # El manifiesto siempre sin caché: una versión recién
+        # publicada tiene que aparecer de inmediato.
+        descargar = lambda direccion: _descargar_bytes(
+            direccion, sin_cache=True)
     datos = json.loads(descargar(url).decode("utf-8"))
     version = str(datos.get("version", "")).strip()
     url_paquete = str(datos.get("url", "")).strip()
@@ -286,6 +316,59 @@ def aplicar_exe_autocontenido(datos_exe, raiz, avisar=print):
             temporal.unlink()
         raise
     return destino
+
+
+RESIDUALES_ACTUALIZACION = (
+    "Canal-Ann-Gt.exe.viejo",
+    "Canal-Ann-Gt-nuevo.exe",
+)
+
+
+def limpiar_residuales_actualizacion(carpeta=None, intentos=10,
+                                     espera=0.5, dormir=time.sleep):
+    """Borra los restos de la actualización anterior al arrancar.
+
+    Al actualizar, el .exe anterior queda renombrado como
+    Canal-Ann-Gt.exe.viejo porque Windows no deja borrarlo
+    mientras su ventana sigue abierta, y un Canal-Ann-Gt-nuevo.exe
+    puede quedar si algo se interrumpió. Ann Gt no tiene que
+    borrar nada a mano: esto lo intenta en silencio, con
+    reintentos breves por si Windows todavía lo tiene ocupado
+    (la ventana vieja cerrándose), y si no se puede, no anuncia
+    ningún error técnico: se reintenta en el próximo arranque.
+    Devuelve los nombres que sí borró.
+    """
+    carpeta = Path(carpeta) if carpeta else carpeta_ejecutable()
+    try:
+        ejecutable_actual = Path(sys.executable).resolve()
+    except OSError:
+        ejecutable_actual = None
+    pendientes = []
+    for nombre in RESIDUALES_ACTUALIZACION:
+        ruta = carpeta / nombre
+        # Nunca borrarse a uno mismo si abrieron justo ese archivo.
+        if ejecutable_actual is not None:
+            try:
+                if ruta.resolve() == ejecutable_actual:
+                    continue
+            except OSError:
+                pass
+        pendientes.append(ruta)
+    borrados = []
+    for intento in range(max(1, intentos)):
+        quedan = []
+        for ruta in pendientes:
+            try:
+                ruta.unlink(missing_ok=True)
+                borrados.append(ruta.name)
+            except OSError:
+                quedan.append(ruta)
+        pendientes = quedan
+        if not pendientes:
+            break
+        if intento < intentos - 1:
+            dormir(espera)
+    return borrados
 
 
 def reiniciar_programa(raiz=None):
