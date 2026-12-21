@@ -12,9 +12,7 @@ on:
     paths:
       - "asistente.py"
       - "club/**"
-      - "whatsapp/puente.mjs"
-      - "whatsapp/package.json"
-      - "whatsapp/package-lock.json"
+      - "whatsapp-go/**"
       - "textos.json"
       - "VERSION"
       - ".github/workflows/construir-windows.yml"
@@ -34,29 +32,29 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Node para instalar el puente de WhatsApp
-        uses: actions/setup-node@v4
+      - name: Go para compilar el puente de WhatsApp (whatsmeow)
+        uses: actions/setup-go@v5
         with:
-          node-version: "22"
+          go-version: "stable"
+          cache-dependency-path: whatsapp-go/go.mod
 
-      - name: Instalar dependencias del puente (Baileys)
-        working-directory: whatsapp
-        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
-
-      - name: Node portable oficial para Windows (va dentro del exe)
+      # El puente WhatsApp es Go con whatsmeow (PairPhone +
+      # GetSubscribedNewsletters de fábrica). Baileys se descartó
+      # tras fallar todo el día en su laptop. SQLite puro
+      # (modernc, sin CGO) para que el .exe no pida nada extra.
+      # go get @latest solo del driver SQLite; whatsmeow va
+      # fijado en go.mod a la versión que usa mautrix.
+      - name: Compilar puente de WhatsApp para Windows
         shell: pwsh
+        working-directory: whatsapp-go
         run: |
-          $version = "v22.14.0"
-          Invoke-WebRequest "https://nodejs.org/dist/$version/node-$version-win-x64.zip" -OutFile node-win.zip
-          Invoke-WebRequest "https://nodejs.org/dist/$version/SHASUMS256.txt" -OutFile SHASUMS256.txt
-          $esperada = (Select-String -Path SHASUMS256.txt -Pattern "node-$version-win-x64.zip").Line.Split(" ")[0]
-          $real = (Get-FileHash node-win.zip -Algorithm SHA256).Hash.ToLower()
-          if ($real -ne $esperada) { throw "La huella de Node no coincide. No sigo." }
-          Expand-Archive node-win.zip -DestinationPath node-extraido
-          New-Item -ItemType Directory -Force whatsapp/node | Out-Null
-          Copy-Item "node-extraido/node-$version-win-x64/node.exe" whatsapp/node/node.exe
-          Copy-Item "node-extraido/node-$version-win-x64/LICENSE" whatsapp/node/LICENSE
-          Write-Host "node.exe portable listo y verificado."
+          go get modernc.org/sqlite@latest
+          go mod tidy
+          go vet ./...
+          $env:CGO_ENABLED = "0"
+          go build -trimpath -ldflags "-s -w" -o ../whatsapp/puente-whatsapp.exe .
+          if (-not (Test-Path ../whatsapp/puente-whatsapp.exe)) { throw "Go no dejó el puente de WhatsApp." }
+          Write-Host "Puente WhatsApp listo: $((Get-Item ../whatsapp/puente-whatsapp.exe).Length) bytes."
 
       # python-telegram NO soporta Windows: no hay wheel win_amd64 y
       # el sdist no trae binario (por eso el run #1 imprimió una ruta
@@ -97,10 +95,7 @@ jobs:
             --add-data "actualizaciones.json;." `
             --add-data "GUIA-WINDOWS.txt;." `
             --add-binary "tdjson.dll;." `
-            --add-data "whatsapp/puente.mjs;whatsapp" `
-            --add-data "whatsapp/package.json;whatsapp" `
-            --add-data "whatsapp/node_modules;whatsapp/node_modules" `
-            --add-data "whatsapp/node;whatsapp/node" `
+            --add-binary "whatsapp/puente-whatsapp.exe;whatsapp" `
             asistente.py
           if (-not (Test-Path dist/Canal-Ann-Gt.exe)) { throw "PyInstaller no dejó el exe." }
           Write-Host "Exe construido: $((Get-Item dist/Canal-Ann-Gt.exe).Length) bytes."
@@ -182,7 +177,7 @@ jobs:
             Write-Host "autoprueba salió con código $codigo."
             exit $codigo
           }
-          foreach ($esperado in @("Autoprueba del programa", "Pieza presente:", "de Telegram.", "Node de WhatsApp", "puente de WhatsApp", "biblioteca de WhatsApp", "principal:", "5. WhatsApp", "6. Salir.", "Autoprueba sali", "bien. El programa abre")) {
+          foreach ($esperado in @("Autoprueba del programa", "Pieza presente:", "de Telegram.", "puente de WhatsApp", "principal:", "5. WhatsApp", "6. Salir.", "Autoprueba sali", "bien. El programa abre")) {
             if ($salida -notmatch [regex]::Escape($esperado)) {
               Write-Host "La autoprueba no anunció: $esperado"
               exit 1
