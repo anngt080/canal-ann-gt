@@ -48,7 +48,7 @@ except Exception:  # noqa: BLE001 - se anuncia en main()
     asegurar_carpeta_datos = carpeta_ejecutable = None
     carpeta_recursos = None
 
-VERSION = "0.8.9"
+VERSION = "0.8.10"
 
 MENSAJE_PRUEBA = (
     "Hola 🌨️🌊 Ya estoy conectando mi canal con mi programa. "
