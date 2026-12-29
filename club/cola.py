@@ -29,6 +29,7 @@ Formato del archivo de semana (JSON legible, editable sin código):
 }
 """
 import hashlib
+import re
 import json
 import time
 import unicodedata
@@ -80,6 +81,30 @@ def _momento(publicacion: dict) -> datetime | None:
         return datetime.strptime(f"{fecha} {hora}", "%Y-%m-%d %H:%M").replace(tzinfo=ZONA)
     except (KeyError, ValueError):
         return None
+
+
+def _encuesta_desde_texto(pub: dict) -> dict:
+    """Convierte «Encuesta: ¿pregunta? A) x B) y» en encuesta nativa.
+
+    Así una encuesta escrita como texto en la semana nunca sale
+    como mensaje con letras: sale como encuesta de verdad de
+    Telegram (inputMessagePoll vía enviar_encuesta).
+    """
+    if _normalizar(pub.get("tipo") or "mensaje") != "mensaje":
+        return pub
+    texto = str(pub.get("texto") or "").strip()
+    m = re.match(r"(?is)encuesta\s*:\s*(.+?)\s+A\)\s*(.+)$", texto)
+    if not m:
+        return pub
+    pregunta, resto = m.group(1).strip(), m.group(2).strip()
+    partes = re.split(r"\s+[B-J]\)\s*", resto)
+    opciones = [o.strip() for o in partes if o.strip()]
+    if not pregunta or not 2 <= len(opciones) <= 10:
+        return pub
+    nueva = {k: v for k, v in pub.items() if k != "texto"}
+    nueva.update({"tipo": "encuesta", "pregunta": pregunta,
+                  "opciones": opciones})
+    return nueva
 
 
 def validar_publicacion(pub: dict) -> list[str]:
@@ -193,6 +218,7 @@ class ColaPublicaciones:
                             "no entró porque no tiene el formato "
                             "esperado.")
                 continue
+            pub = _encuesta_desde_texto(pub)
             problemas = validar_publicacion(pub)
             if problemas:
                 self.avisar(
