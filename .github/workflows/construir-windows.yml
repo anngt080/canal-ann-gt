@@ -18,7 +18,7 @@ on:
       - ".github/workflows/construir-windows.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   construir:
@@ -192,3 +192,26 @@ jobs:
           name: Canal-Ann-Gt-exe
           path: dist/Canal-Ann-Gt.exe
           if-no-files-found: error
+
+      # Solo se llega aquí si el exe ya pasó version y autoprueba
+      # en este Windows real. Publica (o actualiza) el release
+      # v<VERSION> con ese exe probado, para que la actualización
+      # automática descargue de releases/download/v<VERSION>/.
+      - name: Publicar release con exe probado
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $false
+          $version = (Get-Content VERSION).Trim()
+          $tag = "v$version"
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag dist/Canal-Ann-Gt.exe --clobber --repo $env:GITHUB_REPOSITORY
+          } else {
+            gh release create $tag dist/Canal-Ann-Gt.exe --title "Canal Ann Gt $tag" --notes "Exe probado en Windows real por el workflow (version y autoprueba)." --repo $env:GITHUB_REPOSITORY
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "Release $tag publicado con el exe probado."
+          exit 0
