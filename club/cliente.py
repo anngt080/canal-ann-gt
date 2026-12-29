@@ -274,11 +274,21 @@ class ClienteTdlib:
 
     def enviar_encuesta(self, chat_id: int, pregunta: str,
                         opciones: list[str]) -> dict:
-        """Encuesta con sendMessage + inputMessagePoll de TDLib.
+        """Encuesta NATIVA de Telegram: sendMessage + inputMessagePoll.
 
-        Preparado según el esquema oficial de TDLib; NO probado aún
-        con la cuenta real de Ann Gt (se prueba con ella).
+        Esquema oficial TDLib: question/options como formattedText,
+        is_anonymous True (obligatorio en canales), pollTypeRegular
+        sin respuestas múltiples. Nunca se manda como texto A/B/C.
         """
+        pregunta = str(pregunta).strip()
+        opciones = [str(o).strip() for o in opciones if str(o).strip()]
+        if not pregunta or len(pregunta) > 255:
+            raise ValueError("La pregunta de la encuesta debe tener "
+                             "entre 1 y 255 letras.")
+        if not 2 <= len(opciones) <= 10 or any(
+                len(o) > 100 for o in opciones):
+            raise ValueError("La encuesta necesita entre 2 y 10 "
+                             "opciones de máximo 100 letras.")
         return self.llamar(
             "sendMessage",
             chat_id=chat_id,
