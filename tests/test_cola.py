@@ -175,6 +175,28 @@ class ColaTest(unittest.TestCase):
         self.assertEqual(self.cola.revisar_semana_en_linea(
             descargar=descargar, ahora_ts=1100.0), 0)
 
+    def test_encuesta_en_texto_sale_como_encuesta_nativa(self):
+        datos = {"semana": "prueba", "aprobado": "si",
+                 "publicaciones": [
+                     {"fecha": "2026-12-28", "hora": "16:00",
+                      "tipo": "mensaje",
+                      "texto": "Encuesta: ¿Cómo va el año? "
+                               "A) Como nuevo B) Como usado "
+                               "C) Dormido D) De vacaciones"}]}
+        self.assertEqual(
+            self.cola.importar_archivo(self.escribir_semana(datos)), 1)
+        pub = self.cola.pendientes()[0]
+        self.assertEqual(pub["tipo"], "encuesta")
+        self.assertEqual(pub["pregunta"], "¿Cómo va el año?")
+        self.assertEqual(pub["opciones"],
+                         ["Como nuevo", "Como usado", "Dormido",
+                          "De vacaciones"])
+        cliente = ClienteSimulado()
+        self.cola.publicar_vencidas(
+            cliente, CANAL, ahora=momento("2026-12-28 16:05"),
+            pausa=0, dormir=lambda s: None)
+        self.assertEqual(cliente.enviados[0]["tipo"], "encuesta")
+
     def test_error_reintenta_y_marca(self):
         class ClienteQueFalla(ClienteSimulado):
             def enviar_mensaje(self, chat_id, texto):
