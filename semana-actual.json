@@ -1,1 +1,241 @@
-{"aprobado":"si","semana":"2026-12-28 a 2027-01-03","publicaciones":[{"fecha":"2026-12-28","hora":"10:00","tipo":"mensaje","texto":"Hoy no le presten dinero a nadie y menos a mí, que mañana les digo inocente palomita y ni cómo reclamarme."},{"fecha":"2026-12-28","hora":"13:00","tipo":"mensaje","texto":"¿A quién ya le hicieron broma hoy? Cuenten, quiero saber quién cayó primero."},{"fecha":"2026-12-28","hora":"16:00","tipo":"encuesta","pregunta":"¿Qué hacen si les dicen que hoy no se trabaja?","opciones":["Me duermo otra vez","Pregunto si es broma","Salgo corriendo antes de que se arrepientan","Ya caí, ¿verdad?"]},{"fecha":"2026-12-28","hora":"20:00","tipo":"mensaje","texto":"Si hoy les digo que ya salió mi canción, no me crean tan rápido… inocente palomita. #AnnGt"},{"fecha":"2026-12-28","hora":"22:00","tipo":"mensaje","texto":"Ya me voy a dormir, mañana se acaban las bromas y volvemos a lo serio. Bueno, tantito serio."},{"fecha":"2026-12-29","hora":"10:00","tipo":"mensaje","texto":"Martes y yo todavía no sé si desayunar o seguir comiendo recalentado. Capaz hago las dos cosas."},{"fecha":"2026-12-29","hora":"13:00","tipo":"mensaje","texto":"¿Qué canción trajeron pegada todo el año? La mía ya hasta me sueña."},{"fecha":"2026-12-29","hora":"16:00","tipo":"mensaje","texto":"Yo no hago propósitos, nomás digo: el año que viene me va mejor, y a ver quién me dice que no."},{"fecha":"2026-12-29","hora":"20:00","tipo":"mensaje","texto":"Ando escribiendo algo para cerrar el año. No les digo qué es, luego se me copia el chisme. #AnnGt"},{"fecha":"2026-12-29","hora":"22:00","tipo":"mensaje","texto":"A dormir, que si sueño con dinero mañana les cuento si me alcanzó para algo."},{"fecha":"2026-12-30","hora":"10:00","tipo":"mensaje","texto":"Penúltimo día del año y yo sigo sin deberle explicaciones a nadie."},{"fecha":"2026-12-30","hora":"13:00","tipo":"mensaje","texto":"¿Qué fue lo mejor que les pasó este año? Quiero chisme bonito, no tarea."},{"fecha":"2026-12-30","hora":"16:00","tipo":"encuesta","pregunta":"¿Propósito para el año que viene?","opciones":["Dinero","Salud","Amor","Que me dejen en paz"]},{"fecha":"2026-12-30","hora":"20:00","tipo":"mensaje","texto":"Este año aprendí un montón. El que sigue que me enseñe con dinero, por favor."},{"fecha":"2026-12-30","hora":"22:00","tipo":"mensaje","texto":"Me voy a acostar temprano, mañana quiero llegar guapa y no con cara de desvelada."},{"fecha":"2026-12-31","hora":"10:00","tipo":"mensaje","texto":"Último día del año. Yo ya estoy lista, el año que se apure."},{"fecha":"2026-12-31","hora":"13:00","tipo":"mensaje","texto":"¿Qué dejan en este año y no se llevan al que viene? Yo dejo a los que nomás aparecían cuando les convenía."},{"fecha":"2026-12-31","hora":"16:00","tipo":"encuesta","pregunta":"¿Cómo reciben el año nuevo?","opciones":["En familia","Con amigos","Dormidos","Comiendo, obvio"]},{"fecha":"2026-12-31","hora":"20:00","tipo":"mensaje","texto":"No voy a pedir deseos a las doce, voy a dar órdenes. A ver si así me hacen caso. #AnnGt"},{"fecha":"2026-12-31","hora":"22:00","tipo":"mensaje","texto":"Feliz año nuevo adelantado. Que el que viene nos trate bonito y con dinero, que ya toca."},{"fecha":"2027-01-01","hora":"10:00","tipo":"mensaje","texto":"Feliz año nuevo. Desperté viva, bonita y con hambre. Empezamos bien."},{"fecha":"2027-01-01","hora":"13:00","tipo":"mensaje","texto":"¿A qué hora se durmieron anoche? Yo todavía traigo cara de fiesta."},{"fecha":"2027-01-01","hora":"16:00","tipo":"mensaje","texto":"Primer día del año y ya quiero cantar algo nuevo. Así soy, no me aguanto."},{"fecha":"2027-01-01","hora":"20:00","tipo":"mensaje","texto":"Este año no vengo a pedir permiso, vengo a que me escuchen. #AnnGt"},{"fecha":"2027-01-01","hora":"22:00","tipo":"mensaje","texto":"Hoy sí me duermo temprano, anoche ya hice suficiente desorden."},{"fecha":"2027-01-02","hora":"10:00","tipo":"mensaje","texto":"Sábado de recalentado de año nuevo. La tradición se respeta."},{"fecha":"2027-01-02","hora":"13:00","tipo":"mensaje","texto":"¿Qué canción quieren que cante primero este año? Pidan, a ver si les hago caso."},{"fecha":"2027-01-02","hora":"16:00","tipo":"encuesta","pregunta":"¿Cómo va el año?","opciones":["Como nuevo","Como usado","Todavía no despierto","Pidiendo vacaciones"]},{"fecha":"2027-01-02","hora":"20:00","tipo":"mensaje","texto":"Estoy preparando cositas para este año y no pienso contarlas todas de golpe. Sufran tantito. #AnnGt"},{"fecha":"2027-01-02","hora":"22:00","tipo":"mensaje","texto":"A descansar, que esto apenas empieza y yo no pienso quedarme atrás."},{"fecha":"2027-01-03","hora":"10:00","tipo":"mensaje","texto":"Domingo de flojera con permiso. Hoy se descansa sin culpa."},{"fecha":"2027-01-03","hora":"13:00","tipo":"mensaje","texto":"¿Qué van a hacer hoy: dormir, comer o fingir que mañana no es lunes?"},{"fecha":"2027-01-03","hora":"16:00","tipo":"mensaje","texto":"Mañana empieza la semana de verdad y yo ya traigo actitud de sobra."},{"fecha":"2027-01-03","hora":"20:00","tipo":"mensaje","texto":"Gracias por quedarse aquí. Este año se canta más fuerte. #AnnGt"},{"fecha":"2027-01-03","hora":"22:00","tipo":"mensaje","texto":"Me voy a dormir sin revisar el celular otra vez, a ver si aguanto."}]}
+{
+  "_nota": "Semana del 28 dic 2026 al 3 ene 2027 corregida tras revisión de Ann Gt el 28 dic: buenas noches nuevas sin repetir las del domingo anterior y frases reescritas. Cinco diarias 10:00,13:00,16:00,20:00,22:00 America/Mazatlan. Encuestas tipo encuesta para publicación nativa.",
+  "aprobado": "si",
+  "semana": "2026-12-28 a 2027-01-03",
+  "publicaciones": [
+    {
+      "fecha": "2026-12-28",
+      "hora": "10:00",
+      "tipo": "mensaje",
+      "texto": "Hoy no le presten dinero a nadie y menos a mí, que mañana les digo “inocente palomita” y ni cómo reclamarme. 😌"
+    },
+    {
+      "fecha": "2026-12-28",
+      "hora": "13:00",
+      "tipo": "mensaje",
+      "texto": "¿A quién ya le hicieron broma hoy? Cuenten, quiero saber quién cayó primero."
+    },
+    {
+      "fecha": "2026-12-28",
+      "hora": "16:00",
+      "tipo": "encuesta",
+      "pregunta": "¿Qué hacen si les dicen que hoy no se trabaja?",
+      "opciones": [
+        "Me duermo otra vez",
+        "Pregunto si es broma",
+        "Salgo corriendo antes de que se arrepientan",
+        "Ya caí, ¿verdad?"
+      ]
+    },
+    {
+      "fecha": "2026-12-28",
+      "hora": "20:00",
+      "tipo": "mensaje",
+      "texto": "Si hoy les digo que ya salió mi canción, no me crean tan rápido… inocente palomita. 😌 #AnnGt"
+    },
+    {
+      "fecha": "2026-12-28",
+      "hora": "22:00",
+      "tipo": "mensaje",
+      "texto": "Ya me voy a dormir, mañana se acaban las bromas y volvemos a lo serio. Bueno, tantito serio."
+    },
+    {
+      "fecha": "2026-12-29",
+      "hora": "10:00",
+      "tipo": "mensaje",
+      "texto": "Martes y yo todavía no sé si desayunar o seguir comiendo recalentado. Capaz hago las dos cosas."
+    },
+    {
+      "fecha": "2026-12-29",
+      "hora": "13:00",
+      "tipo": "mensaje",
+      "texto": "¿Qué canción trajeron pegada todo el año? La mía ya hasta me sueña."
+    },
+    {
+      "fecha": "2026-12-29",
+      "hora": "16:00",
+      "tipo": "mensaje",
+      "texto": "Yo no hago propósitos, nomás digo: el año que viene me va mejor, y a ver quién me dice que no."
+    },
+    {
+      "fecha": "2026-12-29",
+      "hora": "20:00",
+      "tipo": "mensaje",
+      "texto": "Ando escribiendo algo para cerrar el año. No les digo qué es, luego se me copia el chisme. #AnnGt"
+    },
+    {
+      "fecha": "2026-12-29",
+      "hora": "22:00",
+      "tipo": "mensaje",
+      "texto": "A dormir, que si sueño con dinero mañana les cuento si me alcanzó para algo."
+    },
+    {
+      "fecha": "2026-12-30",
+      "hora": "10:00",
+      "tipo": "mensaje",
+      "texto": "Penúltimo día del año y yo sigo sin deberle explicaciones a nadie."
+    },
+    {
+      "fecha": "2026-12-30",
+      "hora": "13:00",
+      "tipo": "mensaje",
+      "texto": "¿Qué fue lo mejor que les pasó este año? Quiero chisme bonito, no tarea."
+    },
+    {
+      "fecha": "2026-12-30",
+      "hora": "16:00",
+      "tipo": "encuesta",
+      "pregunta": "¿Propósito para el año que viene?",
+      "opciones": [
+        "Dinero",
+        "Salud",
+        "Amor",
+        "Que me dejen en paz"
+      ]
+    },
+    {
+      "fecha": "2026-12-30",
+      "hora": "20:00",
+      "tipo": "mensaje",
+      "texto": "Este año aprendí un montón. El que sigue que me enseñe con dinero, por favor."
+    },
+    {
+      "fecha": "2026-12-30",
+      "hora": "22:00",
+      "tipo": "mensaje",
+      "texto": "Me voy a acostar temprano, mañana quiero llegar guapa y no con cara de desvelada."
+    },
+    {
+      "fecha": "2026-12-31",
+      "hora": "10:00",
+      "tipo": "mensaje",
+      "texto": "Último día del año. Yo ya estoy lista, el año que se apure."
+    },
+    {
+      "fecha": "2026-12-31",
+      "hora": "13:00",
+      "tipo": "mensaje",
+      "texto": "¿Qué dejan en este año y no se llevan al que viene? Yo dejo a los que nomás aparecían cuando les convenía."
+    },
+    {
+      "fecha": "2026-12-31",
+      "hora": "16:00",
+      "tipo": "encuesta",
+      "pregunta": "¿Cómo reciben el año nuevo?",
+      "opciones": [
+        "En familia",
+        "Con amigos",
+        "Dormidos",
+        "Comiendo, obvio"
+      ]
+    },
+    {
+      "fecha": "2026-12-31",
+      "hora": "20:00",
+      "tipo": "mensaje",
+      "texto": "No voy a pedir deseos a las doce, voy a dar órdenes. A ver si así me hacen caso. #AnnGt"
+    },
+    {
+      "fecha": "2026-12-31",
+      "hora": "22:00",
+      "tipo": "mensaje",
+      "texto": "Feliz año nuevo adelantado. Que el que viene nos trate bonito y con dinero, que ya toca."
+    },
+    {
+      "fecha": "2027-01-01",
+      "hora": "10:00",
+      "tipo": "mensaje",
+      "texto": "Feliz año nuevo. Desperté viva, bonita y con hambre. Empezamos bien."
+    },
+    {
+      "fecha": "2027-01-01",
+      "hora": "13:00",
+      "tipo": "mensaje",
+      "texto": "¿A qué hora se durmieron anoche? Yo todavía traigo cara de fiesta."
+    },
+    {
+      "fecha": "2027-01-01",
+      "hora": "16:00",
+      "tipo": "mensaje",
+      "texto": "Primer día del año y ya quiero cantar algo nuevo. Así soy, no me aguanto."
+    },
+    {
+      "fecha": "2027-01-01",
+      "hora": "20:00",
+      "tipo": "mensaje",
+      "texto": "Este año no vengo a pedir permiso, vengo a que me escuchen. #AnnGt"
+    },
+    {
+      "fecha": "2027-01-01",
+      "hora": "22:00",
+      "tipo": "mensaje",
+      "texto": "Hoy sí me duermo temprano, anoche ya hice suficiente desorden."
+    },
+    {
+      "fecha": "2027-01-02",
+      "hora": "10:00",
+      "tipo": "mensaje",
+      "texto": "Sábado de recalentado de año nuevo. La tradición se respeta."
+    },
+    {
+      "fecha": "2027-01-02",
+      "hora": "13:00",
+      "tipo": "mensaje",
+      "texto": "¿Qué canción quieren que cante primero este año? Pidan, a ver si les hago caso."
+    },
+    {
+      "fecha": "2027-01-02",
+      "hora": "16:00",
+      "tipo": "encuesta",
+      "pregunta": "¿Cómo va el año?",
+      "opciones": [
+        "Como nuevo",
+        "Como usado",
+        "Todavía no despierto",
+        "Pidiendo vacaciones"
+      ]
+    },
+    {
+      "fecha": "2027-01-02",
+      "hora": "20:00",
+      "tipo": "mensaje",
+      "texto": "Estoy preparando cositas para este año y no pienso contarlas todas de golpe. Sufran tantito. #AnnGt"
+    },
+    {
+      "fecha": "2027-01-02",
+      "hora": "22:00",
+      "tipo": "mensaje",
+      "texto": "A descansar, que esto apenas empieza y yo no pienso quedarme atrás."
+    },
+    {
+      "fecha": "2027-01-03",
+      "hora": "10:00",
+      "tipo": "mensaje",
+      "texto": "Domingo de flojera con permiso. Hoy se descansa sin culpa."
+    },
+    {
+      "fecha": "2027-01-03",
+      "hora": "13:00",
+      "tipo": "mensaje",
+      "texto": "¿Qué van a hacer hoy: dormir, comer o fingir que mañana no es lunes?"
+    },
+    {
+      "fecha": "2027-01-03",
+      "hora": "16:00",
+      "tipo": "mensaje",
+      "texto": "Mañana empieza la semana de verdad y yo ya traigo actitud de sobra."
+    },
+    {
+      "fecha": "2027-01-03",
+      "hora": "20:00",
+      "tipo": "mensaje",
+      "texto": "Gracias por quedarse aquí. Este año se canta más fuerte. #AnnGt"
+    },
+    {
+      "fecha": "2027-01-03",
+      "hora": "22:00",
+      "tipo": "mensaje",
+      "texto": "Me voy a dormir sin revisar el celular otra vez, a ver si aguanto."
+    }
+  ]
+}
